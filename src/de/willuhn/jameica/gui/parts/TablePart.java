@@ -1231,7 +1231,7 @@ public class TablePart extends AbstractTablePart
           break;
         String id = col.getColumnId();
         if (id == null)
-          break; // HU? Ignorieren
+          continue; // HU? Ignorieren
         if (id.equals(name))
         {
           Logger.debug("table ordered by " + name);
@@ -1305,7 +1305,7 @@ public class TablePart extends AbstractTablePart
       TableColumn col = table.getColumn(colIndex);
       boolean ascending = sortDirections.get(colIndex);
 
-      col.setImage(ascending ? up : down);
+      col.setImage(ascending ? down:up);
       col.setText(numbers.charAt((i+1)%10) + " " + columns.get(colIndex).getName());
     }
 
@@ -1482,7 +1482,7 @@ public class TablePart extends AbstractTablePart
         
         s += c.getColumnId();
       }
-      return s;
+      return s.isBlank()?null:s;
     }
     catch (Exception e)
     {
