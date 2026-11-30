@@ -1214,15 +1214,15 @@ public class TablePart extends AbstractTablePart
   
   /**
    * Gibt an, nach welcher Spalte sortiert werden soll.
-   * @param colName Name der Spalte
+   * @param names Name der Spalte
    */
-  protected void orderBy(String colName)
+  protected void orderBy(String names)
   {
     sortColumns.clear();
     sortDirections.clear();
-    for(String name:colName.split(",")) {
-      boolean direction = !name.startsWith("!");
-      if (!direction) name = name.substring(1);
+    for(String colName:names.split(",")) {
+      boolean direction = !colName.startsWith("!");
+      if (!direction) colName = colName.substring(1);
   
       for (int i=0;i<this.columns.size();++i)
       {
@@ -1232,9 +1232,9 @@ public class TablePart extends AbstractTablePart
         String id = col.getColumnId();
         if (id == null)
           continue; // HU? Ignorieren
-        if (id.equals(name))
+        if (id.equals(colName))
         {
-          Logger.debug("table ordered by " + name);
+          Logger.debug("table ordered by " + colName);
           sortDirections.put(i, direction);
           sortColumns.add(i);
           break;
@@ -1242,116 +1242,7 @@ public class TablePart extends AbstractTablePart
       }
     }
     sort();
-  }
-  
-  /**
-   * Sortiert die Datensaetze in der Tabelle anhand der aktuellen Spalten neu.
-   */
-  public void sort()
-  {
-    if (table == null || table.isDisposed())
-      return;
-    
-    List<Item> l = sortTable.get(0);
-    if (l == null)
-      return; // nix zu sortieren.
-
-    String numbers = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079";
-
-    // Alte Bilder entfernen
-    for (int i=0;i<table.getColumnCount();++i)
-    {
-      table.getColumn(i).setImage(null);
-      String text = table.getColumn(i).getText().replaceFirst("^[" + numbers + "]+", "");
-      table.getColumn(i).setText(text);
-    }
-    
-    try
-    {
-      Collections.sort(l, new java.util.Comparator<Item>() {
-        public int compare(Item a, Item b)
-        {
-          for (Integer columnIndex : sortColumns)
-          {
-            List<Item> columnItems = sortTable.get(columnIndex);
-
-            Item ia = columnItems.get(columnItems.indexOf(a));
-            Item ib = columnItems.get(columnItems.indexOf(b));
-
-            int result = ia.compareTo(ib);
-
-            if (!sortDirections.get(columnIndex))
-              result = -result;
-
-            if (result != 0)
-              return result;
-          }
-
-          return 0;
-        }
-      });
-    }
-    catch (IllegalArgumentException e)
-    {
-      // BUGZILLA 1267
-      Logger.error("unable to sort table",e);
-      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Sortierung nach dieser Spalte nicht möglich"), StatusBarMessage.TYPE_ERROR));
-      return;
-    }
-
-    for (int i = 0; i < sortColumns.size(); ++i)
-    {
-      int colIndex = sortColumns.get(i);
-      TableColumn col = table.getColumn(colIndex);
-      boolean ascending = sortDirections.get(colIndex);
-
-      col.setImage(ascending ? down:up);
-      col.setText(numbers.charAt((i+1)%10) + " " + columns.get(colIndex).getName());
-    }
-
-    // Selektion merken
-    Object selection = this.getSelection();
-    
-    // Machen die Tabelle leer
-    table.removeAll();
-
-    // Und schreiben sie sortiert neu
-    try
-    {
-      List<?> checkedItems = null;
-      
-      // nur ermitteln, wenn wir sie wirklich brauchen
-      if (checkable)
-        checkedItems = getItems();
-
-      Item sort = null;
-      for (int i=0;i<l.size();++i)
-      {
-        sort = l.get(i);
-        final TableItem item = new TableItem(table,SWT.NONE,i);
-        item.setData(sort.data);
-        item.setText(textTable.get(sort.data));
-        if (tableFormatter != null)
-          tableFormatter.format(item);
-      }
-      
-      // Aktivierte Checkboxen wiederherstellen
-      if (checkedItems != null)
-        setChecked(checkedItems.toArray(), true);
-      
-    } catch (RemoteException e)
-    {
-      Logger.error("Fehler beim Sortieren");
-    }
-
-    if (selection != null)
-    {
-      if (selection instanceof Object[])
-        this.select((Object[])selection);
-      else
-        this.select(selection);
-    }
-  }
+  } 
 
   @Override
   public void restoreState()
@@ -1462,6 +1353,116 @@ public class TablePart extends AbstractTablePart
     sort();
   }
   
+
+  /**
+   * Sortiert die Datensaetze in der Tabelle anhand der aktuellen Spalten neu.
+   */
+  public void sort()
+  {
+    if (table == null || table.isDisposed())
+      return;
+    
+    List<Item> l = sortTable.get(0);
+    if (l == null)
+      return; // nix zu sortieren.
+
+    String numbers = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079";
+
+    // Alte Bilder entfernen
+    for (int i=0;i<table.getColumnCount();++i)
+    {
+      table.getColumn(i).setImage(null);
+      String text = table.getColumn(i).getText().replaceFirst("^[" + numbers + "]+", "");
+      table.getColumn(i).setText(text);
+    }
+    
+    try
+    {
+      Collections.sort(l, new java.util.Comparator<Item>() {
+        public int compare(Item a, Item b)
+        {
+          for (Integer columnIndex : sortColumns)
+          {
+            List<Item> columnItems = sortTable.get(columnIndex);
+
+            Item ia = columnItems.get(columnItems.indexOf(a));
+            Item ib = columnItems.get(columnItems.indexOf(b));
+
+            int result = ia.compareTo(ib);
+
+            if (!sortDirections.get(columnIndex))
+              result = -result;
+
+            if (result != 0)
+              return result;
+          }
+
+          return 0;
+        }
+      });
+    }
+    catch (IllegalArgumentException e)
+    {
+      // BUGZILLA 1267
+      Logger.error("unable to sort table",e);
+      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Sortierung nach dieser Spalte nicht möglich"), StatusBarMessage.TYPE_ERROR));
+      return;
+    }
+
+    for (int i = 0; i < sortColumns.size(); ++i)
+    {
+      int colIndex = sortColumns.get(i);
+      TableColumn col = table.getColumn(colIndex);
+      boolean ascending = sortDirections.get(colIndex);
+
+      col.setImage(ascending ? down:up);
+      col.setText(numbers.charAt((i+1)%10) + " " + columns.get(colIndex).getName());
+    }
+
+    // Selektion merken
+    Object selection = this.getSelection();
+    
+    // Machen die Tabelle leer
+    table.removeAll();
+
+    // Und schreiben sie sortiert neu
+    try
+    {
+      List<?> checkedItems = null;
+      
+      // nur ermitteln, wenn wir sie wirklich brauchen
+      if (checkable)
+        checkedItems = getItems();
+
+      Item sort = null;
+      for (int i=0;i<l.size();++i)
+      {
+        sort = l.get(i);
+        final TableItem item = new TableItem(table,SWT.NONE,i);
+        item.setData(sort.data);
+        item.setText(textTable.get(sort.data));
+        if (tableFormatter != null)
+          tableFormatter.format(item);
+      }
+      
+      // Aktivierte Checkboxen wiederherstellen
+      if (checkedItems != null)
+        setChecked(checkedItems.toArray(), true);
+      
+    } catch (RemoteException e)
+    {
+      Logger.error("Fehler beim Sortieren");
+    }
+
+    if (selection != null)
+    {
+      if (selection instanceof Object[])
+        this.select((Object[])selection);
+      else
+        this.select(selection);
+    }
+  }
+  
   /**
    * Liefert den Namen der Spalte, nach der gerade sortiert ist
    * oder null, wenn die Tabelle nicht sortiert ist.
@@ -1486,8 +1487,8 @@ public class TablePart extends AbstractTablePart
     }
     catch (Exception e)
     {
-      return null;
     }
+    return null;
   }
   
   /**
