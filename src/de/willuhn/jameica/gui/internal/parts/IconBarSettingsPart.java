@@ -505,7 +505,7 @@ public class IconBarSettingsPart implements Part
         items.addAll(GUI.getMenu().getActionItems());
         items.addAll(de.willuhn.jameica.gui.IconBar.getBookmarkItems());
         SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
-        dialog.setText(Application.getI18n().tr("Bitte w�hlen Sie das hinzuzuf�gende Element."));
+        dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
         dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
         dialog.addColumn(Application.getI18n().tr("Bezeichnung"),"name");
         dialog.addColumn(Application.getI18n().tr("Quelle"),"source");
@@ -646,7 +646,7 @@ public class IconBarSettingsPart implements Part
 
         List<IconFile> icons = getIcons();
         SearchableListDialog dialog = new SearchableListDialog(icons,AbstractDialog.POSITION_CENTER);
-        dialog.setText(Application.getI18n().tr("Bitte w�hlen Sie das hinzuzuf�gende Element."));
+        dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
         dialog.setTitle(Application.getI18n().tr("Icon w\u00e4hlen"));
         dialog.addColumn(Application.getI18n().tr("Vorschau"),"preview");
         dialog.addColumn(Application.getI18n().tr("Datei"),"name");

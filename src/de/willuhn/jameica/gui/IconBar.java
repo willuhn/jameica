@@ -221,7 +221,7 @@ public class IconBar implements Part
       items.addAll(getBookmarkItems());
 
       SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
-      dialog.setText(Application.getI18n().tr("Bitte w�hlen Sie das hinzuzuf�gende Element."));
+      dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
       dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
       dialog.addColumn(Application.getI18n().tr("Bezeichnung"),"name");
       dialog.addColumn(Application.getI18n().tr("Quelle"),"source");
@@ -276,7 +276,7 @@ public class IconBar implements Part
     catch (Exception e)
     {
       Logger.error("unable to open icon bar settings",e);
-      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim �ffnen der Einstellungen"),StatusBarMessage.TYPE_ERROR));
+      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim Öffnen der Einstellungen"),StatusBarMessage.TYPE_ERROR));
     }
   }
 

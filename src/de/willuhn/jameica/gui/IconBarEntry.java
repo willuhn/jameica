@@ -144,7 +144,7 @@ public class IconBarEntry implements GenericObject
     if (TYPE_BOOKMARK.equals(this.type))
       return "Lesezeichen";
     if (TYPE_MENU.equals(this.type))
-      return "Men�";
+      return "Menü";
     return "Navigation";
   }
 
