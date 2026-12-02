@@ -99,8 +99,8 @@ public class TablePart extends AbstractTablePart
   // Sortierung
   private Map<Integer,List<Item>> sortTable = new HashMap<Integer,List<Item>>();
   private Map<Object,String[]> textTable    = new HashMap<Object,String[]>();
-  private int sortedBy                      = -1; // Index der sortierten Spalte
-  private boolean direction                 = true; // Ausrichtung
+  private List<Integer> sortColumns = new ArrayList<Integer>();
+  private Map<Integer,Boolean> sortDirections = new HashMap<Integer,Boolean>();
   //////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////
@@ -569,8 +569,6 @@ public class TablePart extends AbstractTablePart
             String s = getOrderedBy();
             if (s == null)
               return;
-            if (!direction)
-              s = "!" + s;
             Logger.debug("saving table order: " + s);
             settings.setAttribute("order." + getID(),s);
           }
@@ -628,10 +626,7 @@ public class TablePart extends AbstractTablePart
         col.addListener(SWT.Selection, new Listener() {
           public void handleEvent(Event e)
           {
-            // Wenn wir vorher schonmal nach dieser Spalte
-            // sortiert haben, kehren wir die Sortierung um
-            direction = !(direction && p == sortedBy);
-            orderBy(p);
+            orderBy(p,(e.stateMask & SWT.SHIFT) != 0);
           }
         });
       }
@@ -1219,39 +1214,35 @@ public class TablePart extends AbstractTablePart
   
   /**
    * Gibt an, nach welcher Spalte sortiert werden soll.
-   * @param colName Name der Spalte
+   * @param names Name der Spalte
    */
-  protected void orderBy(String colName)
+  protected void orderBy(String names)
   {
-    this.direction = !colName.startsWith("!");
-    if (!this.direction) colName = colName.substring(1);
-
-    for (int i=0;i<this.columns.size();++i)
-    {
-      Column col = this.columns.get(i);
-      if (col == null)
-        return;
-      String id = col.getColumnId();
-      if (id == null)
-        continue; // HU? Ignorieren
-      if (id.equals(colName))
+    sortColumns.clear();
+    sortDirections.clear();
+    for(String colName:names.split(",")) {
+      boolean direction = !colName.startsWith("!");
+      if (!direction) colName = colName.substring(1);
+  
+      for (int i=0;i<this.columns.size();++i)
       {
-        Logger.debug("table ordered by " + colName);
-        orderBy(i);
-        return;
+        Column col = this.columns.get(i);
+        if (col == null)
+          break;
+        String id = col.getColumnId();
+        if (id == null)
+          continue; // HU? Ignorieren
+        if (id.equals(colName))
+        {
+          Logger.debug("table ordered by " + colName);
+          sortDirections.put(i, direction);
+          sortColumns.add(i);
+          break;
+        }
       }
     }
-  }
-  
-  /**
-   * Sortiert die Datensaetze in der Tabelle anhand der aktuellen Spalte neu.
-   */
-  public void sort()
-  {
-    // Falsch: Beim erneuten Aufruf von Sort darf nicht andersrum sortiert werden
-    // this.direction = !this.direction;
-    orderBy(this.sortedBy);
-  }
+    sort();
+  } 
 
   @Override
   public void restoreState()
@@ -1325,40 +1316,108 @@ public class TablePart extends AbstractTablePart
    */
   protected void orderBy(int index)
   {
+    orderBy(index,false);
+  }
+  
+  protected void orderBy(int index, boolean shiftPressed)
+  {
+    if (!shiftPressed)
+    {
+      boolean ascending = true;
+
+      if (sortColumns.size() == 1 && sortColumns.get(0) == index)
+      {
+        ascending = !sortDirections.get(index);
+      }
+
+      sortColumns.clear();
+      sortDirections.clear();
+
+      sortColumns.add(index);
+      sortDirections.put(index,ascending);
+    }
+    else
+    {
+      if (sortColumns.contains(index))
+      {
+        boolean ascending = !sortDirections.get(index);
+        sortDirections.put(index,ascending);
+      }
+      else
+      {
+        sortColumns.add(index);
+        sortDirections.put(index,true);
+      }
+    }
+
+    sort();
+  }
+  
+
+  /**
+   * Sortiert die Datensaetze in der Tabelle anhand der aktuellen Spalten neu.
+   */
+  public void sort()
+  {
     if (table == null || table.isDisposed())
       return;
-
-    List<Item> l = sortTable.get(Integer.valueOf(index));
+    
+    List<Item> l = sortTable.get(0);
     if (l == null)
       return; // nix zu sortieren.
+
+    String numbers = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079";
 
     // Alte Bilder entfernen
     for (int i=0;i<table.getColumnCount();++i)
     {
       table.getColumn(i).setImage(null);
+      String text = table.getColumn(i).getText().replaceFirst("^[" + numbers + "]+", "");
+      table.getColumn(i).setText(text);
     }
-    TableColumn col = table.getColumn(index);
-
-    // Auch wenn wir die Auswahl anschliessend
-    // evtl. umkehren, muessen wir trotzdem erstmal
-    // nach dieser Spalte sortieren
+    
     try
     {
-      Collections.sort(l);
+      Collections.sort(l, new java.util.Comparator<Item>() {
+        public int compare(Item a, Item b)
+        {
+          for (Integer columnIndex : sortColumns)
+          {
+            List<Item> columnItems = sortTable.get(columnIndex);
 
-      if (!direction)
-        Collections.reverse(l);
+            Item ia = columnItems.get(columnItems.indexOf(a));
+            Item ib = columnItems.get(columnItems.indexOf(b));
+
+            int result = ia.compareTo(ib);
+
+            if (!sortDirections.get(columnIndex))
+              result = -result;
+
+            if (result != 0)
+              return result;
+          }
+
+          return 0;
+        }
+      });
     }
     catch (IllegalArgumentException e)
     {
       // BUGZILLA 1267
       Logger.error("unable to sort table",e);
       Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Sortierung nach dieser Spalte nicht möglich"), StatusBarMessage.TYPE_ERROR));
+      return;
     }
 
-    col.setImage(direction ? down : up);
+    for (int i = 0; i < sortColumns.size(); ++i)
+    {
+      int colIndex = sortColumns.get(i);
+      TableColumn col = table.getColumn(colIndex);
+      boolean ascending = sortDirections.get(colIndex);
 
-    this.sortedBy = index; // merken
+      col.setImage(ascending ? down:up);
+      col.setText(numbers.charAt((i+1)%10) + " " + columns.get(colIndex).getName());
+    }
 
     // Selektion merken
     Object selection = this.getSelection();
@@ -1413,8 +1472,18 @@ public class TablePart extends AbstractTablePart
   {
     try
     {
-      Column c = this.columns.get(this.sortedBy);
-      return c.getColumnId();
+      String s = "";
+      for (Integer n:sortColumns){
+        if(!s.isBlank())
+          s += ",";
+        
+        Column c = this.columns.get(n);
+        if (!sortDirections.get(n))
+          s += "!";
+        
+        s += c.getColumnId();
+      }
+      return s.isBlank()?null:s;
     }
     catch (Exception e)
     {
