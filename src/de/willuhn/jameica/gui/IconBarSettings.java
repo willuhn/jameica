@@ -124,7 +124,16 @@ public final class IconBarSettings
 
       String name = SETTINGS.getString(prefix + "name",id);
       String icon = StringUtils.trimToNull(SETTINGS.getString(prefix + "icon",null));
-      entries.add(new IconBarEntry(type,id,name,icon));
+      IconBarEntry entry = new IconBarEntry(type,id,name,icon);
+      try
+      {
+        entry.setShortcut(IconBarShortcut.parse(SETTINGS.getString(prefix + "shortcut",null)));
+      }
+      catch (IllegalArgumentException e)
+      {
+        Logger.warn("invalid icon bar shortcut for " + type + "/" + id + ": " + e.getMessage());
+      }
+      entries.add(entry);
     }
     return entries;
   }
@@ -152,6 +161,7 @@ public final class IconBarSettings
       SETTINGS.setAttribute(prefix + "id",entry.getItemId());
       SETTINGS.setAttribute(prefix + "name",entry.getName());
       SETTINGS.setAttribute(prefix + "icon",entry.getIcon());
+      SETTINGS.setAttribute(prefix + "shortcut",entry.getShortcut() != null ? entry.getShortcut().toString() : null);
     }
   }
 
@@ -253,5 +263,6 @@ public final class IconBarSettings
     SETTINGS.setAttribute(prefix + "id",(String)null);
     SETTINGS.setAttribute(prefix + "name",(String)null);
     SETTINGS.setAttribute(prefix + "icon",(String)null);
+    SETTINGS.setAttribute(prefix + "shortcut",(String)null);
   }
 }

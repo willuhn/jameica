@@ -13,6 +13,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -31,6 +32,7 @@ import de.willuhn.jameica.gui.Action;
 import de.willuhn.jameica.gui.GUI;
 import de.willuhn.jameica.gui.IconBarEntry;
 import de.willuhn.jameica.gui.IconBarSettings;
+import de.willuhn.jameica.gui.IconBarShortcut;
 import de.willuhn.jameica.gui.Part;
 import de.willuhn.jameica.gui.dialogs.AbstractDialog;
 import de.willuhn.jameica.gui.dialogs.SearchableListDialog;
@@ -67,6 +69,9 @@ public class IconBarSettingsPart implements Part
   private Button resetIcon;
   private List<Image> tableImages = new ArrayList<Image>();
   private boolean entriesChanged = false;
+  private SelectInput shortcutModifier;
+  private SelectInput shortcutKey;
+  private boolean updatingShortcut = false;
 
   /**
    * @see de.willuhn.jameica.gui.Part#paint(org.eclipse.swt.widgets.Composite)
@@ -77,6 +82,9 @@ public class IconBarSettingsPart implements Part
     container.addInput(this.getVisible());
     container.addInput(this.getSize());
     container.addPart(getTable());
+    container.addInput(getShortcutModifier());
+    container.addInput(getShortcutKey());
+    updateButtons();
     
     parent.addDisposeListener(event -> disposeTableImages());
 
@@ -167,6 +175,7 @@ public class IconBarSettingsPart implements Part
     this.table.addColumn(Application.getI18n().tr("Quelle"),"source");
     this.table.addColumn(Application.getI18n().tr("Icon"),"icon");
     this.table.addColumn(Application.getI18n().tr("Ziel"),"itemId");
+    this.table.addColumn(Application.getI18n().tr("Shortcut"),"shortcut");
     this.table.setFormatter(new EntryFormatter());
     this.table.setMulti(false);
     this.table.setRememberOrder(false);
@@ -195,6 +204,91 @@ public class IconBarSettingsPart implements Part
       this.icon.setEnabled(selected && !spacer);
     if (this.resetIcon != null)
       this.resetIcon.setEnabled(hasCustomIcon);
+    if (!this.updatingShortcut && this.shortcutModifier != null && this.shortcutKey != null)
+    {
+      this.updatingShortcut = true;
+      try
+      {
+        IconBarShortcut shortcut = selected ? entry.getShortcut() : null;
+        String modifier = shortcut != null ? shortcut.getModifier() : "ALT";
+        this.shortcutModifier.setValue(modifier);
+        this.shortcutKey.setValue(shortcut != null ? shortcut.getKey() : null);
+        this.shortcutKey.setList(IconBarShortcut.getKeys(modifier));
+        this.shortcutModifier.setEnabled(selected && !spacer);
+        this.shortcutKey.setEnabled(selected && !spacer);
+      }
+      finally
+      {
+        this.updatingShortcut = false;
+      }
+    }
+  }
+
+  private SelectInput getShortcutModifier()
+  {
+    if (this.shortcutModifier != null)
+      return this.shortcutModifier;
+    this.shortcutModifier = new SelectInput(Arrays.asList("ALT","ALT+CTRL","CTRL",""),"ALT") {
+      protected String format(Object value)
+      {
+        String modifier = (String) value;
+        return modifier.length() == 0 ? Application.getI18n().tr("<ohne>") : modifier.replace("CTRL","STRG");
+      }
+    };
+    this.shortcutModifier.setName(Application.getI18n().tr("Shortcut: Modifier"));
+    this.shortcutModifier.addListener(event -> {
+      if (this.updatingShortcut)
+        return;
+      String modifier = (String) this.shortcutModifier.getValue();
+      String key = (String) getShortcutKey().getValue();
+      List<String> keys = IconBarShortcut.getKeys(modifier);
+      this.shortcutKey.setValue(keys.contains(key) ? key : null);
+      this.shortcutKey.setList(keys);
+      saveShortcut();
+    });
+    return this.shortcutModifier;
+  }
+
+  private SelectInput getShortcutKey()
+  {
+    if (this.shortcutKey != null)
+      return this.shortcutKey;
+    this.shortcutKey = new SelectInput(IconBarShortcut.getKeys("ALT"),null) {
+      protected String format(Object value)
+      {
+        String key = (String) value;
+        return key.length() == 1 ? key.toLowerCase(java.util.Locale.ROOT) : key;
+      }
+    };
+    this.shortcutKey.setName(Application.getI18n().tr("Shortcut: Taste"));
+    this.shortcutKey.setPleaseChoose(Application.getI18n().tr("Kein Shortcut"));
+    this.shortcutKey.addListener(event -> saveShortcut());
+    return this.shortcutKey;
+  }
+
+  private void saveShortcut()
+  {
+    if (this.updatingShortcut)
+      return;
+    IconBarEntry entry = (IconBarEntry) getTable().getSelection();
+    if (entry == null || IconBarEntry.TYPE_SPACER.equals(entry.getType()))
+      return;
+    String key = (String) this.shortcutKey.getValue();
+    entry.setShortcut(key != null ? new IconBarShortcut((String) this.shortcutModifier.getValue(),key) : null);
+    this.entriesChanged = true;
+    this.updatingShortcut = true;
+    try
+    {
+      getTable().updateItem(entry,entry);
+    }
+    catch (RemoteException e)
+    {
+      Logger.error("unable to update icon bar shortcut",e);
+    }
+    finally
+    {
+      this.updatingShortcut = false;
+    }
   }
 
   /**
@@ -313,6 +407,7 @@ public class IconBarSettingsPart implements Part
         item.setText(1,Application.getI18n().tr("Abstand"));
         item.setText(2,"");
         item.setText(3,"");
+        item.setText(4,"");
         return;
       }
 
@@ -410,7 +505,7 @@ public class IconBarSettingsPart implements Part
         items.addAll(GUI.getMenu().getActionItems());
         items.addAll(de.willuhn.jameica.gui.IconBar.getBookmarkItems());
         SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
-        dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
+        dialog.setText(Application.getI18n().tr("Bitte wï¿½hlen Sie das hinzuzufï¿½gende Element."));
         dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
         dialog.addColumn(Application.getI18n().tr("Bezeichnung"),"name");
         dialog.addColumn(Application.getI18n().tr("Quelle"),"source");
@@ -551,7 +646,7 @@ public class IconBarSettingsPart implements Part
 
         List<IconFile> icons = getIcons();
         SearchableListDialog dialog = new SearchableListDialog(icons,AbstractDialog.POSITION_CENTER);
-        dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
+        dialog.setText(Application.getI18n().tr("Bitte wï¿½hlen Sie das hinzuzufï¿½gende Element."));
         dialog.setTitle(Application.getI18n().tr("Icon w\u00e4hlen"));
         dialog.addColumn(Application.getI18n().tr("Vorschau"),"preview");
         dialog.addColumn(Application.getI18n().tr("Datei"),"name");

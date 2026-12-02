@@ -26,6 +26,7 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
 
@@ -61,6 +62,8 @@ public class IconBar implements Part
   private List<Image> images = new ArrayList<Image>();
   private IconBarEntry contextEntry = null;
   private MessageConsumer bookmarkDeletedConsumer = null;
+  private List<IconBarEntry> shortcutEntries = new ArrayList<IconBarEntry>();
+  private final Listener shortcutListener = event -> handleShortcut(event);
 
   /**
    * @see de.willuhn.jameica.gui.Part#paint(org.eclipse.swt.widgets.Composite)
@@ -72,10 +75,13 @@ public class IconBar implements Part
     this.container.setLayout(de.willuhn.jameica.gui.util.SWTUtil.createGrid(1,true));
     this.container.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
     registerBookmarkDeletedConsumer();
+    this.container.getDisplay().addFilter(SWT.KeyDown,this.shortcutListener);
     this.container.addDisposeListener(new DisposeListener()
     {
       public void widgetDisposed(DisposeEvent e)
       {
+        e.display.removeFilter(SWT.KeyDown,shortcutListener);
+        shortcutEntries.clear();
         unregisterBookmarkDeletedConsumer();
       }
     });
@@ -91,6 +97,7 @@ public class IconBar implements Part
       return;
 
     disposeToolBar();
+    this.shortcutEntries = IconBarSettings.getEntries();
 
     GridData data = (GridData) this.container.getLayoutData();
     if (!IconBarSettings.isVisible())
@@ -113,7 +120,7 @@ public class IconBar implements Part
     toolBarData.heightHint = height;
     this.toolBar.setLayoutData(toolBarData);
 
-    List<IconBarEntry> entries = IconBarSettings.getEntries();
+    List<IconBarEntry> entries = this.shortcutEntries;
     for (IconBarEntry entry:entries)
       add(entry);
 
@@ -214,7 +221,7 @@ public class IconBar implements Part
       items.addAll(getBookmarkItems());
 
       SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
-      dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
+      dialog.setText(Application.getI18n().tr("Bitte wï¿½hlen Sie das hinzuzufï¿½gende Element."));
       dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
       dialog.addColumn(Application.getI18n().tr("Bezeichnung"),"name");
       dialog.addColumn(Application.getI18n().tr("Quelle"),"source");
@@ -269,7 +276,7 @@ public class IconBar implements Part
     catch (Exception e)
     {
       Logger.error("unable to open icon bar settings",e);
-      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim Öffnen der Einstellungen"),StatusBarMessage.TYPE_ERROR));
+      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim ï¿½ffnen der Einstellungen"),StatusBarMessage.TYPE_ERROR));
     }
   }
 
@@ -305,7 +312,7 @@ public class IconBar implements Part
 
       ToolItem toolItem = new ToolItem(this.toolBar,SWT.PUSH);
       toolItem.setData("entry",entry);
-      toolItem.setToolTipText(name);
+      toolItem.setToolTipText(name + (entry.getShortcut() != null ? " (" + entry.getShortcut().getLabel() + ")" : ""));
       toolItem.setEnabled(item.isEnabled());
 
       Image image = getImage(entry,item);
@@ -333,6 +340,44 @@ public class IconBar implements Part
   {
     ToolItem toolItem = new ToolItem(this.toolBar,SWT.SEPARATOR);
     toolItem.setWidth(IconBarSettings.getIconSize() + 8);
+  }
+
+  private void handleShortcut(Event event)
+  {
+    for (IconBarEntry entry:this.shortcutEntries)
+    {
+      if (entry.getShortcut() == null || !entry.getShortcut().matches(event))
+        continue;
+      try
+      {
+        Item item = resolve(entry);
+        if (item == null || !item.isEnabled())
+          continue;
+        Action action = item.getAction();
+        if (action == null)
+          continue;
+
+        Event selection = new Event();
+        selection.type = SWT.Selection;
+        selection.display = event.display;
+        selection.widget = this.container;
+        selection.keyCode = event.keyCode;
+        selection.stateMask = event.stateMask;
+        event.doit = false;
+        event.type = SWT.None;
+        this.container.getDisplay().asyncExec(() -> {
+          if (!this.container.isDisposed())
+            execute(action,selection);
+        });
+        return;
+      }
+      catch (RemoteException e)
+      {
+        Logger.error("unable to resolve icon bar shortcut",e);
+        Application.getMessagingFactory().sendMessage(new StatusBarMessage(
+            Application.getI18n().tr("Fehler beim Ausf\u00fchren des Menu-Eintrages"),StatusBarMessage.TYPE_ERROR));
+      }
+    }
   }
 
   /**

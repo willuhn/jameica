@@ -31,6 +31,7 @@ public class IconBarEntry implements GenericObject
   private String name;
   private String icon;
   private String plugin;
+  private IconBarShortcut shortcut;
 
   /**
    * ct.
@@ -120,6 +121,18 @@ public class IconBarEntry implements GenericObject
     this.icon = icon;
   }
 
+  public IconBarShortcut getShortcut()
+  {
+    return this.shortcut;
+  }
+
+  public void setShortcut(IconBarShortcut shortcut)
+  {
+    if (TYPE_SPACER.equals(this.type) && shortcut != null)
+      throw new IllegalArgumentException("Spacers cannot have shortcuts");
+    this.shortcut = shortcut;
+  }
+
   /**
    * Liefert die Quelle als Text.
    * @return Quelle.
@@ -131,7 +144,7 @@ public class IconBarEntry implements GenericObject
     if (TYPE_BOOKMARK.equals(this.type))
       return "Lesezeichen";
     if (TYPE_MENU.equals(this.type))
-      return "Menü";
+      return "Menï¿½";
     return "Navigation";
   }
 
@@ -166,6 +179,8 @@ public class IconBarEntry implements GenericObject
       return getPlugin();
     if ("icon".equals(name))
       return getIcon();
+    if ("shortcut".equals(name))
+      return this.shortcut != null ? this.shortcut.getLabel() : "";
     if ("itemId".equals(name))
       return TYPE_SPACER.equals(this.type) ? "" : getItemId();
     return null;
@@ -176,7 +191,7 @@ public class IconBarEntry implements GenericObject
    */
   public String[] getAttributeNames() throws RemoteException
   {
-    return new String[] {"name","source","plugin","icon","itemId"};
+    return new String[] {"name","source","plugin","icon","itemId","shortcut"};
   }
 
   /**
