@@ -21,9 +21,12 @@ import java.util.jar.JarFile;
 
 import org.apache.commons.lang.StringUtils;
 import org.eclipse.jface.bindings.keys.KeyStroke;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.TableItem;
 
@@ -43,6 +46,9 @@ import de.willuhn.jameica.gui.input.ShortcutInput;
 import de.willuhn.jameica.gui.parts.Button;
 import de.willuhn.jameica.gui.parts.ButtonArea;
 import de.willuhn.jameica.gui.parts.TablePart;
+import de.willuhn.jameica.gui.parts.table.Feature;
+import de.willuhn.jameica.gui.parts.table.FeatureClipboard;
+import de.willuhn.jameica.gui.parts.table.FeatureSelectAll;
 import de.willuhn.jameica.gui.parts.table.FeatureSummary;
 import de.willuhn.jameica.gui.util.Container;
 import de.willuhn.jameica.gui.util.SWTUtil;
@@ -69,6 +75,7 @@ public class IconBarSettingsPart implements Part
   private Button down;
   private Button icon;
   private Button resetIcon;
+  private Button clearShortcut;
   private List<Image> tableImages = new ArrayList<Image>();
   private boolean entriesChanged = false;
   private ShortcutInput shortcut;
@@ -84,6 +91,10 @@ public class IconBarSettingsPart implements Part
     container.addInput(this.getSize());
     container.addPart(getTable());
     container.addInput(getShortcutInput());
+    Composite shortcutContainer = getShortcutInput().getControl().getParent();
+    ((GridLayout) shortcutContainer.getLayout()).makeColumnsEqualWidth = false;
+    ((GridData) getShortcutInput().getControl().getLayoutData()).horizontalSpan = 1;
+    getClearShortcutButton().paint(shortcutContainer);
     updateButtons();
     
     parent.addDisposeListener(event -> disposeTableImages());
@@ -191,6 +202,18 @@ public class IconBarSettingsPart implements Part
     this.table.setRememberOrder(false);
     this.table.setSortable(false);
     this.table.removeFeature(FeatureSummary.class);
+    this.table.removeFeature(FeatureClipboard.class);
+    this.table.removeFeature(FeatureSelectAll.class);
+    this.table.addFeature(new Feature() {
+      public boolean onEvent(Feature.Event event)
+      {
+        return event == Feature.Event.PAINT;
+      }
+      public void handleEvent(Feature.Event event, Feature.Context context)
+      {
+        getShortcutInput().captureOn(context.control,IconBarSettingsPart.this::isTableShortcut);
+      }
+    });
     this.table.addSelectionListener(event -> updateButtons());
     return this.table;
   }
@@ -214,6 +237,8 @@ public class IconBarSettingsPart implements Part
       this.icon.setEnabled(selected && !spacer);
     if (this.resetIcon != null)
       this.resetIcon.setEnabled(hasCustomIcon);
+    if (this.clearShortcut != null)
+      this.clearShortcut.setEnabled(selected && !spacer && entry.getShortcut() != null);
     if (!this.updatingShortcut && this.shortcut != null)
     {
       this.updatingShortcut = true;
@@ -245,10 +270,42 @@ public class IconBarSettingsPart implements Part
       }
     };
     this.shortcut.setName(Application.getI18n().tr("Shortcut"));
-    this.shortcut.setComment(Application.getI18n().tr("Mit Entf oder Rücktaste löschen"));
     return this.shortcut;
   }
 
+  private Button getClearShortcutButton()
+  {
+    if (this.clearShortcut != null)
+      return this.clearShortcut;
+    this.clearShortcut = new Button(Application.getI18n().tr("Shortcut löschen"),context -> {
+      getShortcutInput().setValue(null);
+      saveShortcut();
+    },null,false,"list-remove.png");
+    this.clearShortcut.setEnabled(false);
+    return this.clearShortcut;
+  }
+  private boolean isTableShortcut(org.eclipse.swt.widgets.Event event)
+  {
+    IconBarEntry entry = (IconBarEntry) getTable().getSelection();
+    return entry != null && !IconBarEntry.TYPE_SPACER.equals(entry.getType()) && isTableShortcutKey(event);
+  }
+
+  static boolean isTableShortcutKey(org.eclipse.swt.widgets.Event event)
+  {
+    if (event.keyCode == SWT.CTRL || event.keyCode == SWT.ALT || event.keyCode == SWT.SHIFT || event.keyCode == SWT.COMMAND)
+      return false;
+    if (event.stateMask == SWT.NONE && (event.keyCode == SWT.BS || event.keyCode == SWT.DEL))
+      return true;
+    try
+    {
+      IconBarShortcut.fromKeyStroke(KeyStroke.getInstance(event.stateMask,event.keyCode));
+      return true;
+    }
+    catch (IllegalArgumentException e)
+    {
+      return false;
+    }
+  }
   private void saveShortcut()
   {
     if (this.updatingShortcut || this.shortcut == null)
@@ -308,6 +365,7 @@ public class IconBarSettingsPart implements Part
     {
       this.updatingShortcut = false;
     }
+    updateButtons();
   }
 
   private void showShortcutError(String message)

@@ -99,6 +99,26 @@ public class ShortcutInput extends TextInput
   }
 
   /**
+   * Erlaubt die Shortcut-Eingabe auch auf einem anderen Control.
+   * @param control das Control, auf dem die Eingabe erfolgen soll.
+   * @param accepts entscheidet, welche Tastendruecke abgefangen werden.
+   */
+  public void captureOn(org.eclipse.swt.widgets.Control control, java.util.function.Predicate<Event> accepts)
+  {
+    control.setData(DATAKEY_SHORTCUT_CAPTURE,Boolean.TRUE);
+    control.addListener(SWT.KeyDown,event -> {
+      if (accepts.test(event))
+        event.doit = false;
+    });
+    control.addListener(SWT.KeyUp,event -> {
+      if (accepts.test(event))
+      {
+        event.doit = false;
+        listener.handleEvent(event);
+      }
+    });
+  }
+  /**
    * @see de.willuhn.jameica.gui.input.TextInput#getValue()
    * Liefert ein Objekt vom Typ {@link KeyStroke}.
    */
