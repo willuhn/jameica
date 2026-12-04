@@ -67,6 +67,7 @@ public class Navigation implements Part
   private Tree mainTree					= null;
   private NavigationItem contextItem = null;
   private TreeItem contextTreeItem = null;
+  private String executingId = null;
   
 	// TreeItem, unterhalb dessen die Plugins eingehaengt werden. 
   private TreeItem pluginTree		= null;
@@ -817,6 +818,41 @@ public class Navigation implements Part
     event.type = SWT.DefaultSelection;
     this.mainTree.notifyListeners(SWT.DefaultSelection,event);
   }
+
+  String getExecutingId()
+  {
+    return this.executingId;
+  }
+
+  void execute(String id, Action action, Object context) throws ApplicationException
+  {
+    String previousId = this.executingId;
+    this.executingId = id;
+    try
+    {
+      action.handleAction(context);
+    }
+    finally
+    {
+      this.executingId = previousId;
+    }
+  }
+
+  void selectWithoutAction(String id)
+  {
+    if (this.mainTree == null || this.mainTree.isDisposed())
+      return;
+
+    TreeItem item = id == null ? null : this.itemLookup.get(id);
+    if (item == null || item.isDisposed())
+    {
+      this.mainTree.deselectAll();
+      return;
+    }
+
+    this.mainTree.setSelection(item);
+    this.mainTree.showItem(item);
+  }
   
   /**
    * Startet das angegebene Navi-Item.
@@ -841,7 +877,7 @@ public class Navigation implements Part
       if (event != null)
         event.doit = false;
       
-      action.handleAction(event);
+      execute(item.getID(),action,event);
     }
     catch (ApplicationException e)
     {

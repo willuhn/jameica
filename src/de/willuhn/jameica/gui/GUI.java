@@ -107,6 +107,7 @@ public class GUI implements ApplicationController
     private Composite right              = null;
     private FormTextPart help            = null;
     private AbstractView currentView     = null;
+    private String currentNavigationId   = null;
     
     private Stack<HistoryEntry> history  = new Stack<HistoryEntry>();
     private boolean skipHistory          = false;
@@ -496,7 +497,7 @@ public class GUI implements ApplicationController
     try
     {
       queue.registerMessageConsumer(mc);
-      startView(entry.view.getClass(), entry.view.getCurrentObject());
+      startView(entry.view.getClass(), entry.view.getCurrentObject(),entry);
     }
     finally
     {
@@ -550,6 +551,11 @@ public class GUI implements ApplicationController
    */
   public static void startView(Class clazz, final Object o)
   {
+    startView(clazz,o,null);
+  }
+
+  private static void startView(Class clazz, final Object o, final HistoryEntry historyEntry)
+  {
     if (clazz == null)
     {
       Logger.error("no view class given");
@@ -559,7 +565,7 @@ public class GUI implements ApplicationController
     try
     {
       BeanService beanService = Application.getBootLoader().getBootable(BeanService.class);
-      startView((AbstractView)beanService.get(clazz),o);
+      startView((AbstractView)beanService.get(clazz),o,historyEntry);
     }
     catch (Throwable t)
     {
@@ -615,6 +621,11 @@ public class GUI implements ApplicationController
    * @param o das Fachobjekt.
    */
   public static void startView(final AbstractView view, final Object o)
+  {
+    startView(view,o,null);
+  }
+
+  private static void startView(final AbstractView view, final Object o, final HistoryEntry historyEntry)
   {
     if (view == null)
     {
@@ -695,7 +706,7 @@ public class GUI implements ApplicationController
             }
             if (!same || !gui.currentView.getClass().getName().equals(view.getClass().getName()))
             {
-              HistoryEntry entry = new HistoryEntry(gui.currentView);
+              HistoryEntry entry = new HistoryEntry(gui.currentView,gui.currentNavigationId);
               gui.history.push(entry);
               Logger.debug("adding view " + gui.currentView.getClass().getName() + " to history");
 
@@ -720,6 +731,18 @@ public class GUI implements ApplicationController
         gui.currentView = view;
         gui.currentView.setParent(parent);
         gui.currentView.setCurrentObject(o);
+
+        if (historyEntry != null)
+        {
+          gui.currentNavigationId = historyEntry.navigationId;
+          if (gui.navi != null)
+            gui.navi.selectWithoutAction(gui.currentNavigationId);
+        }
+        else if (gui.navi != null && gui.navi.getExecutingId() != null)
+        {
+          gui.currentNavigationId = gui.navi.getExecutingId();
+          gui.navi.selectWithoutAction(gui.currentNavigationId);
+        }
         
         if (gui.currentView.canBookmark())
         {
@@ -1196,10 +1219,12 @@ public class GUI implements ApplicationController
   private static class HistoryEntry
   {
     private AbstractView view;
+    private String navigationId;
 
-    private HistoryEntry(AbstractView view)
+    private HistoryEntry(AbstractView view, String navigationId)
     {
       this.view = view;
+      this.navigationId = navigationId;
     }
   }
 }
