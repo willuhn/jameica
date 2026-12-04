@@ -15,7 +15,9 @@ import org.eclipse.swt.widgets.Event;
 public final class IconBarShortcut
 {
   private static final List<String> MODIFIERS = Arrays.asList(
-      "", "ALT", "CTRL", "ALT+CTRL", "SHIFT", "ALT+SHIFT", "CTRL+SHIFT", "ALT+CTRL+SHIFT");
+      "", "ALT", "CTRL", "ALT+CTRL", "SHIFT", "ALT+SHIFT", "CTRL+SHIFT", "ALT+CTRL+SHIFT",
+      "COMMAND", "ALT+COMMAND", "CTRL+COMMAND", "ALT+CTRL+COMMAND",
+      "SHIFT+COMMAND", "ALT+SHIFT+COMMAND", "CTRL+SHIFT+COMMAND", "ALT+CTRL+SHIFT+COMMAND");
 
   private final String modifier;
   private final String key;
@@ -28,9 +30,11 @@ public final class IconBarShortcut
       throw new IllegalArgumentException("Invalid shortcut modifier: " + modifier);
 
     int parsedKey = parseKey(key);
-    boolean functionKey = isFunctionKey(parsedKey);
+    boolean functionKey = isFunctionKey(parsedKey) || isNavigationKey(parsedKey);
     if (!functionKey && !isPrintable(parsedKey))
       throw new IllegalArgumentException("Invalid shortcut key: " + key);
+    if (isNavigationKey(parsedKey) && (modifier.length() == 0 || "SHIFT".equals(modifier)))
+      throw new IllegalArgumentException("Navigation shortcuts require Ctrl, Alt or Command");
     if (modifier.length() == 0 && !functionKey)
       throw new IllegalArgumentException("Printable shortcuts require a modifier");
     if ("SHIFT".equals(modifier) && !functionKey)
@@ -98,8 +102,18 @@ public final class IconBarShortcut
 
   public String getLabel()
   {
-    String prefix = this.modifier.replace("CTRL","STRG");
-    return (prefix.length() == 0 ? "" : prefix + "+") + displayKey(this.keyCode);
+    return getLabel(text -> de.willuhn.jameica.system.Application.getI18n().tr(text));
+  }
+
+  String getLabel(java.util.function.Function<String,String> translate)
+  {
+    List<String> parts = new ArrayList<String>();
+    if ((this.modifierMask & SWT.ALT) != 0) parts.add(translate.apply("Alt"));
+    if ((this.modifierMask & SWT.CTRL) != 0) parts.add(translate.apply("Strg"));
+    if ((this.modifierMask & SWT.SHIFT) != 0) parts.add(translate.apply("Shift"));
+    if ((this.modifierMask & SWT.COMMAND) != 0) parts.add(translate.apply("Command"));
+    parts.add(displayKey(this.keyCode,translate));
+    return String.join("+",parts);
   }
 
   public boolean matches(Event event)
@@ -141,6 +155,14 @@ public final class IconBarShortcut
     String normalized = key.toUpperCase(Locale.ROOT);
     if (normalized.matches("F([1-9]|1[0-2])"))
       return SWT.F1 + Integer.parseInt(normalized.substring(1)) - 1;
+    if ("ARROW_LEFT".equals(normalized))
+      return SWT.ARROW_LEFT;
+    if ("ARROW_RIGHT".equals(normalized))
+      return SWT.ARROW_RIGHT;
+    if ("ARROW_UP".equals(normalized))
+      return SWT.ARROW_UP;
+    if ("ARROW_DOWN".equals(normalized))
+      return SWT.ARROW_DOWN;
     if (normalized.matches("CHAR-[0-9A-F]{4,6}"))
       return Integer.parseInt(normalized.substring(5),16);
     if (key.codePointCount(0,key.length()) == 1)
@@ -152,13 +174,21 @@ public final class IconBarShortcut
   {
     if (isFunctionKey(keyCode))
       return "F" + (keyCode - SWT.F1 + 1);
+    if (keyCode == SWT.ARROW_LEFT) return "ARROW_LEFT";
+    if (keyCode == SWT.ARROW_RIGHT) return "ARROW_RIGHT";
+    if (keyCode == SWT.ARROW_UP) return "ARROW_UP";
+    if (keyCode == SWT.ARROW_DOWN) return "ARROW_DOWN";
     if (keyCode <= 127 && Character.isLetterOrDigit(keyCode))
       return String.valueOf((char) Character.toUpperCase(keyCode));
     return String.format(Locale.ROOT,"CHAR-%04X",keyCode);
   }
 
-  private static String displayKey(int keyCode)
+  private static String displayKey(int keyCode, java.util.function.Function<String,String> translate)
   {
+    if (keyCode == SWT.ARROW_LEFT) return translate.apply("Shortcut-Taste Links");
+    if (keyCode == SWT.ARROW_RIGHT) return translate.apply("Shortcut-Taste Rechts");
+    if (keyCode == SWT.ARROW_UP) return translate.apply("Shortcut-Taste Oben");
+    if (keyCode == SWT.ARROW_DOWN) return translate.apply("Shortcut-Taste Unten");
     if (isFunctionKey(keyCode))
       return formatKey(keyCode);
     if (keyCode == '+')
@@ -175,6 +205,11 @@ public final class IconBarShortcut
         && !Character.isSpaceChar(codePoint);
   }
 
+  private static boolean isNavigationKey(int keyCode)
+  {
+    return keyCode == SWT.ARROW_LEFT || keyCode == SWT.ARROW_RIGHT || keyCode == SWT.ARROW_UP || keyCode == SWT.ARROW_DOWN;
+  }
+
   private static boolean isFunctionKey(int keyCode)
   {
     return keyCode >= SWT.F1 && keyCode <= SWT.F12;
@@ -186,7 +221,8 @@ public final class IconBarShortcut
       throw new IllegalArgumentException("Invalid shortcut modifier: " + modifier);
     return (modifier.contains("ALT") ? SWT.ALT : 0)
         | (modifier.contains("CTRL") ? SWT.CTRL : 0)
-        | (modifier.contains("SHIFT") ? SWT.SHIFT : 0);
+        | (modifier.contains("SHIFT") ? SWT.SHIFT : 0)
+        | (modifier.contains("COMMAND") ? SWT.COMMAND : 0);
   }
 
   private static String getModifier(int mask)
@@ -206,8 +242,14 @@ public final class IconBarShortcut
         modifier.append('+');
       modifier.append("SHIFT");
     }
+    if ((mask & SWT.COMMAND) != 0)
+    {
+      if (modifier.length() > 0)
+        modifier.append('+');
+      modifier.append("COMMAND");
+    }
     String value = modifier.toString();
-    if (!MODIFIERS.contains(value) || (mask & ~(SWT.ALT | SWT.CTRL | SWT.SHIFT)) != 0)
+    if (!MODIFIERS.contains(value) || (mask & ~(SWT.ALT | SWT.CTRL | SWT.SHIFT | SWT.COMMAND)) != 0)
       throw new IllegalArgumentException("Invalid shortcut modifier mask: " + mask);
     return value;
   }

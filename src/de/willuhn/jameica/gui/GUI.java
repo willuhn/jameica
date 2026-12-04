@@ -240,6 +240,8 @@ public class GUI implements ApplicationController
       try
       {
         np.paint(left);
+        if (menu != null)
+          menu.refreshShortcuts();
       }
       catch (Exception e)
       {

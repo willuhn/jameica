@@ -134,15 +134,6 @@ public class Navigation implements Part
     });
     createContextMenu();
     
-    // Globaler Listener, um der Navi mittels ALT+N den Fokus zu geben
-    GUI.getDisplay().addFilter(SWT.KeyUp, new Listener() {
-      public void handleEvent(Event e)
-      {
-        if (e.stateMask == SWT.ALT && e.character == 'n')
-          mainTree.setFocus();
-      }
-    });
-    
     //////////////
     // Globaler Listener, damit die Tastatur-Bedienung auch unter Windows funktioniert
     // Den Listener haengen wir an den Fokus des Tree, damit er nur dann aktiv ist,
@@ -632,6 +623,8 @@ public class Navigation implements Part
       nd.item = item;
 
     this.filter.update(item);
+    if (GUI.getMenu() != null)
+      GUI.getMenu().refreshShortcuts();
 
     TreeItem ti = this.itemLookup.get(id);
     if (ti == null || ti.isDisposed())

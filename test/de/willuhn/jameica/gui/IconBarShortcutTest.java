@@ -11,8 +11,39 @@ import org.junit.Test;
 
 public class IconBarShortcutTest
 {
+  private static Object previousApplication;
+
+  @org.junit.BeforeClass
+  public static void initializeTranslations() throws Exception
+  {
+    Class<?> application = Class.forName("de.willuhn.jameica.system.Application");
+    java.lang.reflect.Field singleton = application.getDeclaredField("app");
+    singleton.setAccessible(true);
+    previousApplication = singleton.get(null);
+    if (previousApplication == null)
+    {
+      java.lang.reflect.Constructor<?> constructor = application.getDeclaredConstructor();
+      constructor.setAccessible(true);
+      Object instance = constructor.newInstance();
+      java.lang.reflect.Field i18n = application.getDeclaredField("i18n");
+      i18n.setAccessible(true);
+      i18n.set(instance,new de.willuhn.util.I18N("lang/system_messages",java.util.Locale.GERMANY,IconBarShortcutTest.class.getClassLoader()));
+      singleton.set(null,instance);
+    }
+  }
+
+  @org.junit.AfterClass
+  public static void restoreApplication() throws Exception
+  {
+    java.lang.reflect.Field singleton = Class.forName("de.willuhn.jameica.system.Application").getDeclaredField("app");
+    singleton.setAccessible(true);
+    singleton.set(null,previousApplication);
+  }
+
   private static final List<String> MODIFIERS = Arrays.asList(
-      "", "ALT", "CTRL", "ALT+CTRL", "SHIFT", "ALT+SHIFT", "CTRL+SHIFT", "ALT+CTRL+SHIFT");
+      "", "ALT", "CTRL", "ALT+CTRL", "SHIFT", "ALT+SHIFT", "CTRL+SHIFT", "ALT+CTRL+SHIFT",
+      "COMMAND", "ALT+COMMAND", "CTRL+COMMAND", "ALT+CTRL+COMMAND",
+      "SHIFT+COMMAND", "ALT+SHIFT+COMMAND", "CTRL+SHIFT+COMMAND", "ALT+CTRL+SHIFT+COMMAND");
 
   @Test
   public void permittedKeys()
@@ -60,11 +91,11 @@ public class IconBarShortcutTest
       Assert.assertTrue(shortcut.getLabel().endsWith(expectedKey));
     }
 
-    Assert.assertEquals("ALT+STRG+SHIFT+A",
+    Assert.assertEquals("Alt+Strg+Shift+A",
         new IconBarShortcut("ALT+CTRL+SHIFT","a").getLabel());
-    Assert.assertEquals("STRG+SHIFT+!",
+    Assert.assertEquals("Strg+Shift+!",
         new IconBarShortcut("CTRL+SHIFT","!").getLabel());
-    Assert.assertEquals("STRG+SHIFT+'+'",
+    Assert.assertEquals("Strg+Shift+'+'",
         new IconBarShortcut("CTRL+SHIFT","+").getLabel());
   }
 
@@ -105,10 +136,24 @@ public class IconBarShortcutTest
     IconBarEntry entry = new IconBarEntry(IconBarEntry.TYPE_MENU,"settings","Settings",null);
     Assert.assertEquals("",entry.getAttribute("shortcut"));
     entry.setShortcut(new IconBarShortcut("ALT+CTRL","a"));
-    Assert.assertEquals("ALT+STRG+A",entry.getAttribute("shortcut"));
+    Assert.assertEquals("Alt+Strg+A",entry.getAttribute("shortcut"));
     Assert.assertEquals("F12",new IconBarShortcut("","F12").getLabel());
     entry.setShortcut(null);
     Assert.assertEquals("",entry.getAttribute("shortcut"));
+  }
+
+  @Test
+  public void shortcutRemainsOnHiddenEntry() throws Exception
+  {
+    IconBarEntry entry = new IconBarEntry(IconBarEntry.TYPE_MENU,"settings","Settings",null);
+    IconBarShortcut shortcut = new IconBarShortcut("CTRL","A");
+    entry.setShortcut(shortcut);
+    Assert.assertTrue(entry.isVisible());
+    entry.setVisible(false);
+    Assert.assertFalse(entry.isVisible());
+    Assert.assertEquals(shortcut,entry.getShortcut());
+    entry.setVisible(true);
+    Assert.assertEquals(shortcut,entry.getShortcut());
   }
 
   @Test(expected = IllegalArgumentException.class)
@@ -135,6 +180,57 @@ public class IconBarShortcutTest
     Assert.assertFalse(shortcut.matches(event));
   }
 
+  @Test
+  public void commandModifiers()
+  {
+    IconBarShortcut shortcut = IconBarShortcut.fromKeyStroke(KeyStroke.getInstance(SWT.CTRL | SWT.SHIFT | SWT.COMMAND,'a'));
+    Assert.assertEquals("CTRL+SHIFT+COMMAND+A",shortcut.toString());
+    Assert.assertEquals("Strg+Shift+Command+A",shortcut.getLabel());
+    Assert.assertEquals(shortcut,IconBarShortcut.parse(shortcut.toString()));
+    Event event = new Event();
+    event.type = SWT.KeyDown;
+    event.keyCode = 'a';
+    event.stateMask = SWT.CTRL | SWT.SHIFT | SWT.COMMAND;
+    Assert.assertTrue(shortcut.matches(event));
+    event.stateMask = SWT.CTRL | SWT.SHIFT;
+    Assert.assertFalse(shortcut.matches(event));
+    Assert.assertEquals("Command+Links",IconBarShortcut.parse("COMMAND+ARROW_LEFT").getLabel());
+  }
+
+  @Test
+  public void modifiedArrowShortcuts()
+  {
+    IconBarShortcut shortcut = IconBarShortcut.parse("ALT+ARROW_LEFT");
+    Assert.assertEquals("Alt+Links",shortcut.getLabel());
+    de.willuhn.util.I18N english = new de.willuhn.util.I18N("lang/system_messages",java.util.Locale.ENGLISH,IconBarShortcutTest.class.getClassLoader());
+    Assert.assertEquals("Alt+Left",shortcut.getLabel(key -> english.tr(key)));
+    Assert.assertEquals("Visible",english.tr("Sichtbar"));
+    Assert.assertEquals("Hide entry",english.tr("Eintrag ausblenden"));
+    Assert.assertEquals("Show entry",english.tr("Eintrag einblenden"));
+    Assert.assertEquals("Clear shortcut",english.tr("Shortcut löschen"));
+    Assert.assertEquals("This shortcut is not supported.",english.tr("Dieser Shortcut wird nicht unterstützt."));
+    Assert.assertEquals("Could not check for shortcut conflicts.",english.tr("Shortcuts konnten nicht auf Kollisionen geprüft werden."));
+    Assert.assertEquals("Ctrl+Shift+Left",IconBarShortcut.parse("CTRL+SHIFT+ARROW_LEFT").getLabel(key -> english.tr(key)));
+    Assert.assertEquals("Alt+Rechts",IconBarShortcut.parse("ALT+ARROW_RIGHT").getLabel());
+    Assert.assertEquals("Alt+Oben",IconBarShortcut.parse("ALT+ARROW_UP").getLabel());
+    Assert.assertEquals("Alt+Unten",IconBarShortcut.parse("ALT+ARROW_DOWN").getLabel());
+    Assert.assertEquals(shortcut,IconBarShortcut.fromKeyStroke(shortcut.getKeyStroke()));
+    Event event = new Event();
+    event.type = SWT.KeyDown;
+    event.stateMask = SWT.ALT;
+    event.keyCode = SWT.ARROW_LEFT;
+    Assert.assertTrue(shortcut.matches(event));
+    event.keyCode = SWT.ARROW_RIGHT;
+    Assert.assertFalse(shortcut.matches(event));
+    try
+    {
+      IconBarShortcut.parse("ARROW_LEFT");
+      Assert.fail("Unmodified navigation must remain available");
+    }
+    catch (IllegalArgumentException expected)
+    {
+    }
+  }
   @Test
   public void swtFunctionKeys()
   {

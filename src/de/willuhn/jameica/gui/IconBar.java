@@ -65,6 +65,14 @@ public class IconBar implements Part
   private MessageConsumer bookmarkDeletedConsumer = null;
   private List<IconBarEntry> shortcutEntries = new ArrayList<IconBarEntry>();
   private final Listener shortcutListener = event -> handleShortcut(event);
+  private final java.util.Set<Integer> consumedKeys = new java.util.HashSet<Integer>();
+  private final Listener shortcutReleaseListener = event -> {
+    if (this.consumedKeys.remove(Integer.valueOf(event.keyCode)) || ShortcutInput.captureKeyUp(event))
+    {
+      event.doit = false;
+      event.type = SWT.None;
+    }
+  };
 
   /**
    * @see de.willuhn.jameica.gui.Part#paint(org.eclipse.swt.widgets.Composite)
@@ -77,11 +85,14 @@ public class IconBar implements Part
     this.container.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
     registerBookmarkDeletedConsumer();
     this.container.getDisplay().addFilter(SWT.KeyDown,this.shortcutListener);
+    this.container.getDisplay().addFilter(SWT.KeyUp,this.shortcutReleaseListener);
     this.container.addDisposeListener(new DisposeListener()
     {
       public void widgetDisposed(DisposeEvent e)
       {
         e.display.removeFilter(SWT.KeyDown,shortcutListener);
+        e.display.removeFilter(SWT.KeyUp,shortcutReleaseListener);
+        consumedKeys.clear();
         shortcutEntries.clear();
         unregisterBookmarkDeletedConsumer();
       }
@@ -99,6 +110,8 @@ public class IconBar implements Part
 
     disposeToolBar();
     this.shortcutEntries = IconBarSettings.getEntries();
+    if (GUI.getMenu() != null)
+      GUI.getMenu().refreshShortcuts();
 
     GridData data = (GridData) this.container.getLayoutData();
     if (!IconBarSettings.isVisible())
@@ -123,7 +136,8 @@ public class IconBar implements Part
 
     List<IconBarEntry> entries = this.shortcutEntries;
     for (IconBarEntry entry:entries)
-      add(entry);
+      if (entry.isVisible())
+        add(entry);
 
     this.toolBar.addDisposeListener(new DisposeListener()
     {
@@ -346,7 +360,14 @@ public class IconBar implements Part
   private void handleShortcut(Event event)
   {
     if (ShortcutInput.isCapturingShortcut(event.display))
+    {
+      if (ShortcutInput.acceptsKeyDown(event))
+      {
+        event.doit = false;
+        event.type = SWT.None;
+      }
       return;
+    }
 
     for (IconBarEntry entry:this.shortcutEntries)
     {
@@ -367,11 +388,28 @@ public class IconBar implements Part
         selection.widget = this.container;
         selection.keyCode = event.keyCode;
         selection.stateMask = event.stateMask;
+        this.consumedKeys.add(Integer.valueOf(event.keyCode));
         event.doit = false;
         event.type = SWT.None;
         this.container.getDisplay().asyncExec(() -> {
-          if (!this.container.isDisposed())
-            execute(action,selection);
+          if (this.container.isDisposed())
+            return;
+          try
+          {
+            Item current = resolve(entry);
+            if (current != null && current.isEnabled())
+            {
+              Action currentAction = current.getAction();
+              if (currentAction != null)
+                execute(currentAction,selection);
+            }
+          }
+          catch (RemoteException e)
+          {
+            Logger.error("unable to resolve icon bar shortcut",e);
+            Application.getMessagingFactory().sendMessage(new StatusBarMessage(
+                Application.getI18n().tr("Fehler beim Ausführen des Menu-Eintrages"),StatusBarMessage.TYPE_ERROR));
+          }
         });
         return;
       }

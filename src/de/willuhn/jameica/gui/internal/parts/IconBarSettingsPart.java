@@ -76,6 +76,7 @@ public class IconBarSettingsPart implements Part
   private Button icon;
   private Button resetIcon;
   private Button clearShortcut;
+  private Button toggleEntryVisibility;
   private List<Image> tableImages = new ArrayList<Image>();
   private boolean entriesChanged = false;
   private ShortcutInput shortcut;
@@ -102,6 +103,7 @@ public class IconBarSettingsPart implements Part
     ButtonArea buttons = new ButtonArea();
     buttons.addButton(getAddButton());
     buttons.addButton(getRemoveButton());
+    buttons.addButton(getToggleEntryVisibilityButton());
     buttons.addButton(getSpaceButton());
     buttons.addButton(getUpButton());
     buttons.addButton(getDownButton());
@@ -197,6 +199,7 @@ public class IconBarSettingsPart implements Part
     this.table.addColumn(Application.getI18n().tr("Icon"),"icon");
     this.table.addColumn(Application.getI18n().tr("Ziel"),"itemId");
     this.table.addColumn(Application.getI18n().tr("Shortcut"),"shortcut");
+    this.table.addColumn(Application.getI18n().tr("Sichtbar"),"visible");
     this.table.setFormatter(new EntryFormatter());
     this.table.setMulti(false);
     this.table.setRememberOrder(false);
@@ -229,6 +232,11 @@ public class IconBarSettingsPart implements Part
     boolean hasCustomIcon = selected && !spacer && StringUtils.trimToNull(entry.getIcon()) != null;
     if (this.remove != null)
       this.remove.setEnabled(selected);
+    if (this.toggleEntryVisibility != null)
+    {
+      this.toggleEntryVisibility.setEnabled(selected);
+      this.toggleEntryVisibility.setText(Application.getI18n().tr(selected && entry.isVisible() ? "Eintrag ausblenden" : "Eintrag einblenden"));
+    }
     if (this.up != null)
       this.up.setEnabled(selected);
     if (this.down != null)
@@ -428,6 +436,30 @@ public class IconBarSettingsPart implements Part
     return this.space;
   }
 
+  private Button getToggleEntryVisibilityButton()
+  {
+    if (this.toggleEntryVisibility != null)
+      return this.toggleEntryVisibility;
+    this.toggleEntryVisibility = new Button(Application.getI18n().tr("Eintrag ausblenden"),context -> {
+      IconBarEntry entry = (IconBarEntry) getTable().getSelection();
+      if (entry == null)
+        return;
+      entry.setVisible(!entry.isVisible());
+      this.entriesChanged = true;
+      try
+      {
+        getTable().updateItem(entry,entry);
+      }
+      catch (RemoteException e)
+      {
+        Logger.error("unable to update icon bar entry visibility",e);
+        throw new ApplicationException(Application.getI18n().tr("Sichtbarkeit konnte nicht aktualisiert werden."));
+      }
+      updateButtons();
+    });
+    this.toggleEntryVisibility.setEnabled(false);
+    return this.toggleEntryVisibility;
+  }
   private Button getRemoveButton()
   {
     if (this.remove != null)

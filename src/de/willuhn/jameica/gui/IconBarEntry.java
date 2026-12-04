@@ -32,6 +32,7 @@ public class IconBarEntry implements GenericObject
   private String icon;
   private String plugin;
   private IconBarShortcut shortcut;
+  private boolean visible = true;
 
   /**
    * ct.
@@ -121,6 +122,16 @@ public class IconBarEntry implements GenericObject
     this.icon = icon;
   }
 
+  public boolean isVisible()
+  {
+    return this.visible;
+  }
+
+  public void setVisible(boolean visible)
+  {
+    this.visible = visible;
+  }
+
   public IconBarShortcut getShortcut()
   {
     return this.shortcut;
@@ -179,6 +190,8 @@ public class IconBarEntry implements GenericObject
       return getPlugin();
     if ("icon".equals(name))
       return getIcon();
+    if ("visible".equals(name))
+      return de.willuhn.jameica.system.Application.getI18n().tr(this.visible ? "Ja" : "Nein");
     if ("shortcut".equals(name))
       return this.shortcut != null ? this.shortcut.getLabel() : "";
     if ("itemId".equals(name))
@@ -191,7 +204,7 @@ public class IconBarEntry implements GenericObject
    */
   public String[] getAttributeNames() throws RemoteException
   {
-    return new String[] {"name","source","plugin","icon","itemId","shortcut"};
+    return new String[] {"name","source","plugin","icon","itemId","shortcut","visible"};
   }
 
   /**
