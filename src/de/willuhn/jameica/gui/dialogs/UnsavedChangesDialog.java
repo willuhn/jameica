@@ -39,7 +39,7 @@ public class UnsavedChangesDialog extends AbstractDialog<Integer>
     setTitle(i18n.tr("Nicht gespeichert"));
 
     Container container = new SimpleContainer(parent);
-    container.addText(i18n.tr("Die \u00c4nderungen wurden noch nicht gespeichert.\n"
+    container.addText(i18n.tr("Die Änderungen wurden noch nicht gespeichert.\n"
         + "Sollen sie vor dem Verlassen gespeichert werden?"),true);
 
     ButtonArea buttons = new ButtonArea();

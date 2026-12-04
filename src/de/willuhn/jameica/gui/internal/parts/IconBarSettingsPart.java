@@ -245,7 +245,7 @@ public class IconBarSettingsPart implements Part
       }
     };
     this.shortcut.setName(Application.getI18n().tr("Shortcut"));
-    this.shortcut.setComment(Application.getI18n().tr("Mit Entf oder R\u00fccktaste l\u00f6schen"));
+    this.shortcut.setComment(Application.getI18n().tr("Mit Entf oder Rücktaste löschen"));
     return this.shortcut;
   }
 
@@ -264,7 +264,7 @@ public class IconBarSettingsPart implements Part
     }
     catch (IllegalArgumentException e)
     {
-      showShortcutError("Dieser Shortcut wird nicht unterst\u00fctzt.");
+      showShortcutError("Dieser Shortcut wird nicht unterstützt.");
       updateButtons();
       return;
     }
@@ -287,7 +287,7 @@ public class IconBarSettingsPart implements Part
       catch (RemoteException e)
       {
         Logger.error("unable to check icon bar shortcut conflicts",e);
-        showShortcutError("Shortcuts konnten nicht auf Kollisionen gepr\u00fcft werden.");
+        showShortcutError("Shortcuts konnten nicht auf Kollisionen geprüft werden.");
         updateButtons();
         return;
       }

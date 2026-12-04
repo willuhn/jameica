@@ -379,7 +379,7 @@ public class IconBar implements Part
       {
         Logger.error("unable to resolve icon bar shortcut",e);
         Application.getMessagingFactory().sendMessage(new StatusBarMessage(
-            Application.getI18n().tr("Fehler beim Ausf\u00fchren des Menu-Eintrages"),StatusBarMessage.TYPE_ERROR));
+            Application.getI18n().tr("Fehler beim Ausführen des Menu-Eintrages"),StatusBarMessage.TYPE_ERROR));
       }
     }
   }
