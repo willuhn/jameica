@@ -318,7 +318,7 @@ public class IconBar implements Part
         toolItem.setText(getReplacementText(name));
       }
 
-      toolItem.addListener(SWT.Selection, event -> execute(action,event));
+      toolItem.addListener(SWT.Selection, event -> execute(entry,action,event));
     }
     catch (Exception e)
     {
@@ -337,14 +337,18 @@ public class IconBar implements Part
 
   /**
    * Fuehrt die Action aus.
+   * @param entry Eintrag.
    * @param action Action.
    * @param event SWT-Event.
    */
-  private void execute(final Action action, final Event event)
+  private void execute(final IconBarEntry entry, final Action action, final Event event)
   {
     try
     {
-      action.handleAction(event);
+      if (IconBarEntry.TYPE_NAVIGATION.equals(entry.getType()))
+        GUI.getNavigation().execute(entry.getItemId(),action,event);
+      else
+        action.handleAction(event);
     }
     catch (OperationCanceledException oce)
     {
