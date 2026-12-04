@@ -40,6 +40,7 @@ import de.willuhn.jameica.bookmark.BookmarkService;
 import de.willuhn.jameica.gui.dialogs.AbstractDialog;
 import de.willuhn.jameica.gui.dialogs.SearchableListDialog;
 import de.willuhn.jameica.gui.internal.action.BookmarkOpen;
+import de.willuhn.jameica.gui.input.ShortcutInput;
 import de.willuhn.jameica.gui.util.SWTUtil;
 import de.willuhn.jameica.messaging.Message;
 import de.willuhn.jameica.messaging.MessageConsumer;
@@ -221,7 +222,7 @@ public class IconBar implements Part
       items.addAll(getBookmarkItems());
 
       SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
-      dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
+      dialog.setText(Application.getI18n().tr("Bitte w�hlen Sie das hinzuzuf�gende Element."));
       dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
       dialog.addColumn(Application.getI18n().tr("Bezeichnung"),"name");
       dialog.addColumn(Application.getI18n().tr("Quelle"),"source");
@@ -276,7 +277,7 @@ public class IconBar implements Part
     catch (Exception e)
     {
       Logger.error("unable to open icon bar settings",e);
-      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim Öffnen der Einstellungen"),StatusBarMessage.TYPE_ERROR));
+      Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim �ffnen der Einstellungen"),StatusBarMessage.TYPE_ERROR));
     }
   }
 
@@ -344,6 +345,9 @@ public class IconBar implements Part
 
   private void handleShortcut(Event event)
   {
+    if (ShortcutInput.isCapturingShortcut(event.display))
+      return;
+
     for (IconBarEntry entry:this.shortcutEntries)
     {
       if (entry.getShortcut() == null || !entry.getShortcut().matches(event))

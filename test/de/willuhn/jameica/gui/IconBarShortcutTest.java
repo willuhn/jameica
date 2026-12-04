@@ -3,6 +3,7 @@ package de.willuhn.jameica.gui;
 import java.util.Arrays;
 import java.util.List;
 
+import org.eclipse.jface.bindings.keys.KeyStroke;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Event;
 import org.junit.Assert;
@@ -10,42 +11,68 @@ import org.junit.Test;
 
 public class IconBarShortcutTest
 {
+  private static final List<String> MODIFIERS = Arrays.asList(
+      "", "ALT", "CTRL", "ALT+CTRL", "SHIFT", "ALT+SHIFT", "CTRL+SHIFT", "ALT+CTRL+SHIFT");
+
   @Test
   public void permittedKeys()
   {
-    for (String modifier:Arrays.asList("ALT","ALT+CTRL","CTRL",""))
+    for (String modifier:MODIFIERS)
     {
       List<String> keys = IconBarShortcut.getKeys(modifier);
-      Assert.assertEquals(modifier.length() == 0 ? 12 : 48,keys.size());
+      boolean printableKeys = modifier.length() > 0 && !"SHIFT".equals(modifier);
+      int expectedSize = printableKeys ? 106 : 12;
+      if ("ALT".equals(modifier))
+        --expectedSize;
+      Assert.assertEquals(expectedSize,keys.size());
       for (String key:keys)
       {
-        Assert.assertTrue(key.matches(modifier.length() == 0 ? "F([1-9]|1[0-2])" : "[A-Z0-9]|F([1-9]|1[0-2])"));
         IconBarShortcut shortcut = new IconBarShortcut(modifier,key);
         IconBarShortcut restored = IconBarShortcut.parse(shortcut.toString());
+        Assert.assertEquals(shortcut,restored);
         Assert.assertEquals(modifier,restored.getModifier());
         Assert.assertEquals(key,restored.getKey());
 
+        KeyStroke keyStroke = shortcut.getKeyStroke();
         Event event = new Event();
         event.type = SWT.KeyDown;
-        event.stateMask = modifier.contains("ALT") ? SWT.ALT : 0;
-        if (modifier.contains("CTRL"))
-          event.stateMask |= SWT.CTRL;
-        event.keyCode = key.length() == 1 ? Character.toLowerCase(key.charAt(0))
-            : SWT.F1 + Integer.parseInt(key.substring(1)) - 1;
+        event.stateMask = keyStroke.getModifierKeys();
+        event.keyCode = keyStroke.getNaturalKey();
         Assert.assertTrue(shortcut.matches(event));
-        event.stateMask |= SWT.SHIFT;
-        Assert.assertFalse(shortcut.matches(event));
-        event.stateMask &= ~SWT.SHIFT;
-        event.keyCode = SWT.ESC;
+        event.stateMask ^= SWT.SHIFT;
         Assert.assertFalse(shortcut.matches(event));
       }
     }
   }
 
   @Test
+  public void punctuationAndUppercaseLabels()
+  {
+    for (int codePoint=33;codePoint<=126;++codePoint)
+    {
+      IconBarShortcut shortcut = IconBarShortcut.fromKeyStroke(
+          KeyStroke.getInstance(SWT.CTRL | SWT.SHIFT,codePoint));
+      Assert.assertEquals("CTRL+SHIFT",shortcut.getModifier());
+      Assert.assertEquals(shortcut,IconBarShortcut.parse(shortcut.toString()));
+      String expectedKey = Character.isLetterOrDigit(codePoint)
+          ? String.valueOf((char) Character.toUpperCase(codePoint))
+          : (codePoint == '+' ? "'+'" : new String(Character.toChars(codePoint)));
+      Assert.assertTrue(shortcut.getLabel().endsWith(expectedKey));
+    }
+
+    Assert.assertEquals("ALT+STRG+SHIFT+A",
+        new IconBarShortcut("ALT+CTRL+SHIFT","a").getLabel());
+    Assert.assertEquals("STRG+SHIFT+!",
+        new IconBarShortcut("CTRL+SHIFT","!").getLabel());
+    Assert.assertEquals("STRG+SHIFT+'+'",
+        new IconBarShortcut("CTRL+SHIFT","+").getLabel());
+  }
+
+  @Test
   public void invalidCombinations()
   {
-    for (String value:Arrays.asList("A","0","SHIFT+A","CTRL+SHIFT+A","CTRL+@","ALT+F13","F0","CTRL+","CTRL+SPACE","CTRL+F01","CTRL+\u017f"))
+    for (String value:Arrays.asList("A","0","SHIFT+A","CTRL+SHIFT+SPACE","CTRL+F13",
+        "F0","CTRL+","CTRL+BACKSPACE","ALT+F4","CTRL+CHAR-000A","CTRL+CHAR-0020"))
     {
       try
       {
@@ -54,9 +81,20 @@ public class IconBarShortcutTest
       }
       catch (IllegalArgumentException expected)
       {
-        // Ungueltige gespeicherte Belegungen muessen abgewiesen werden.
+        // Ungueltige oder reservierte Belegungen muessen abgewiesen werden.
       }
     }
+  }
+
+  @Test
+  public void shortcutEquality()
+  {
+    IconBarShortcut lowerCase = new IconBarShortcut("ALT","a");
+    IconBarShortcut upperCase = new IconBarShortcut("ALT","A");
+    Assert.assertEquals(lowerCase,upperCase);
+    Assert.assertEquals(lowerCase.hashCode(),upperCase.hashCode());
+    Assert.assertFalse(lowerCase.equals(new IconBarShortcut("CTRL","A")));
+    Assert.assertFalse(lowerCase.equals(new IconBarShortcut("SHIFT","F1")));
   }
 
   @Test
@@ -67,7 +105,7 @@ public class IconBarShortcutTest
     IconBarEntry entry = new IconBarEntry(IconBarEntry.TYPE_MENU,"settings","Settings",null);
     Assert.assertEquals("",entry.getAttribute("shortcut"));
     entry.setShortcut(new IconBarShortcut("ALT+CTRL","a"));
-    Assert.assertEquals("ALT+STRG+a",entry.getAttribute("shortcut"));
+    Assert.assertEquals("ALT+STRG+A",entry.getAttribute("shortcut"));
     Assert.assertEquals("F12",new IconBarShortcut("","F12").getLabel());
     entry.setShortcut(null);
     Assert.assertEquals("",entry.getAttribute("shortcut"));
@@ -82,17 +120,17 @@ public class IconBarShortcutTest
   @Test
   public void exactEventMatching()
   {
-    IconBarShortcut shortcut = new IconBarShortcut("CTRL","a");
+    IconBarShortcut shortcut = new IconBarShortcut("CTRL+SHIFT","A");
     Event event = new Event();
     event.type = SWT.KeyDown;
-    event.stateMask = SWT.CTRL | SWT.CAPS_LOCK;
+    event.stateMask = SWT.CTRL | SWT.SHIFT | SWT.CAPS_LOCK;
     event.keyCode = 'A';
     Assert.assertTrue(shortcut.matches(event));
-    event.stateMask = SWT.ALT;
-    Assert.assertFalse(shortcut.matches(event));
-    event.stateMask = SWT.CTRL | SWT.COMMAND;
-    Assert.assertFalse(shortcut.matches(event));
     event.stateMask = SWT.CTRL;
+    Assert.assertFalse(shortcut.matches(event));
+    event.stateMask = SWT.CTRL | SWT.SHIFT | SWT.COMMAND;
+    Assert.assertFalse(shortcut.matches(event));
+    event.stateMask = SWT.CTRL | SWT.SHIFT;
     event.type = SWT.KeyUp;
     Assert.assertFalse(shortcut.matches(event));
   }
@@ -107,6 +145,8 @@ public class IconBarShortcutTest
       event.type = SWT.KeyDown;
       event.keyCode = keys[i];
       Assert.assertTrue(new IconBarShortcut("","F" + (i+1)).matches(event));
+      event.stateMask = SWT.SHIFT;
+      Assert.assertTrue(new IconBarShortcut("SHIFT","F" + (i+1)).matches(event));
     }
   }
 }

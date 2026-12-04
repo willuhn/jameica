@@ -32,6 +32,8 @@ import de.willuhn.logging.Logger;
  */
 public class ShortcutInput extends TextInput
 {
+  private static final String DATAKEY_SHORTCUT_CAPTURE = ShortcutInput.class.getName() + ".capture";
+
   private Listener listener = new MyListener();
   private KeyStroke value = null;
   
@@ -52,8 +54,48 @@ public class ShortcutInput extends TextInput
   {
     super("");
     this.setValue(value);
-    this.setHint(Application.getI18n().tr("<Hier klicken und Tastekürzel drücken>"));
-    this.setName(Application.getI18n().tr("Tastenkürzel"));
+    this.setHint(Application.getI18n().tr("<Hier klicken und Tastekï¿½rzel drï¿½cken>"));
+    this.setName(Application.getI18n().tr("Tastenkï¿½rzel"));
+  }
+
+  protected boolean allowShortcutWithoutModifier()
+  {
+    return false;
+  }
+
+  protected void onShortcutChanged()
+  {
+  }
+
+  protected String formatKeyStroke(KeyStroke keyStroke)
+  {
+    String formatted = keyStroke.format();
+    int keyCode = keyStroke.getNaturalKey();
+    if (!Character.isValidCodePoint(keyCode) || Character.isISOControl(keyCode))
+      return formatted;
+
+    String prefix = keyStroke.getModifierKeys() == SWT.NONE ? ""
+        : formatted.substring(0,formatted.lastIndexOf('+') + 1);
+    if (Character.isLetter(keyCode))
+      return prefix + new String(Character.toChars(keyCode)).toUpperCase(java.util.Locale.ROOT);
+    if (keyCode == '+')
+    {
+      if (keyStroke.getModifierKeys() != SWT.NONE && formatted.endsWith("+"))
+        prefix = formatted.substring(0,formatted.length() - 1);
+      return prefix + "'+'";
+    }
+    if (!Character.isWhitespace(keyCode) && !Character.isSpaceChar(keyCode))
+      return prefix + new String(Character.toChars(keyCode));
+    return formatted;
+  }
+
+  public static boolean isCapturingShortcut(Display display)
+  {
+    if (display == null || display.isDisposed())
+      return false;
+    org.eclipse.swt.widgets.Control focus = display.getFocusControl();
+    return focus != null && !focus.isDisposed()
+        && Boolean.TRUE.equals(focus.getData(DATAKEY_SHORTCUT_CAPTURE));
   }
 
   /**
@@ -76,7 +118,7 @@ public class ShortcutInput extends TextInput
     if (value instanceof KeyStroke)
     {
       this.value = (KeyStroke) value;
-      super.setValue(this.value.format());
+      super.setValue(formatKeyStroke(this.value));
       return;
     }
 
@@ -93,7 +135,7 @@ public class ShortcutInput extends TextInput
 
     // String enthaelt Shortcut
     this.value = SWTUtil.getKeyStroke(s);
-    super.setValue(this.value != null ? this.value.format() : null);
+    super.setValue(this.value != null ? formatKeyStroke(this.value) : null);
   }
 
   /**
@@ -108,6 +150,7 @@ public class ShortcutInput extends TextInput
     final Text text = super.getTextWidget();
 
     final Display display = GUI.getDisplay();
+    text.setData(DATAKEY_SHORTCUT_CAPTURE,Boolean.TRUE);
     
     // Wir haengen einen Display-Filter an, der nur dann aktiv ist, wenn das Widget den Fokus hat
     text.addFocusListener(new FocusListener() {
@@ -154,9 +197,11 @@ public class ShortcutInput extends TextInput
         return;
       
       // Ohne Modifier-Key erlauben nicht
-      if (event.stateMask == SWT.NONE)
+      if (event.stateMask == SWT.NONE
+          && (!allowShortcutWithoutModifier() || event.keyCode == SWT.BS || event.keyCode == SWT.DEL))
       {
         setValue(null);
+        onShortcutChanged();
         return;
       }
       
@@ -164,7 +209,10 @@ public class ShortcutInput extends TextInput
       {
         KeyStroke ks = KeyStroke.getInstance(event.stateMask,event.keyCode);
         if (ks.isComplete())
+        {
           setValue(ks);
+          onShortcutChanged();
+        }
       }
       catch (Exception e)
       {
@@ -174,3 +222,4 @@ public class ShortcutInput extends TextInput
   }
 
 }
+
