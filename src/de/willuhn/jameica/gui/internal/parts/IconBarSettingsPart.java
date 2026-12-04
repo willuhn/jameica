@@ -103,7 +103,14 @@ public class IconBarSettingsPart implements Part
   /**
    * Speichert die Einstellungen.
    */
-  public void apply()
+  public boolean hasChanged()
+  {
+    return this.entriesChanged
+        || ((Boolean) getVisible().getValue()).booleanValue() != IconBarSettings.isVisible()
+        || !IconBarSettings.getSize().equals(getSize().getValue());
+  }
+
+  public boolean apply()
   {
     try
     {
@@ -113,10 +120,13 @@ public class IconBarSettingsPart implements Part
         IconBarSettings.setEntries(getTable().getItems(false));
       if (GUI.getIconBar() != null)
         GUI.getIconBar().redraw();
+      this.entriesChanged = false;
+      return true;
     }
     catch (Exception e)
     {
       Logger.error("unable to save icon bar settings",e);
+      return false;
     }
   }
 

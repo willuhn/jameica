@@ -54,8 +54,8 @@ public class ShortcutInput extends TextInput
   {
     super("");
     this.setValue(value);
-    this.setHint(Application.getI18n().tr("<Hier klicken und Tastekï¿½rzel drï¿½cken>"));
-    this.setName(Application.getI18n().tr("Tastenkï¿½rzel"));
+    this.setHint(Application.getI18n().tr("<Hier klicken und Tastekürzel drücken>"));
+    this.setName(Application.getI18n().tr("Tastenkürzel"));
   }
 
   protected boolean allowShortcutWithoutModifier()
