@@ -20,6 +20,8 @@ import org.eclipse.swt.widgets.TabItem;
 import de.willuhn.jameica.gui.AbstractView;
 import de.willuhn.jameica.gui.Action;
 import de.willuhn.jameica.gui.GUI;
+import de.willuhn.jameica.gui.dialogs.AbstractDialog;
+import de.willuhn.jameica.gui.dialogs.UnsavedChangesDialog;
 import de.willuhn.jameica.gui.extension.Extendable;
 import de.willuhn.jameica.gui.internal.action.CertificateImport;
 import de.willuhn.jameica.gui.internal.action.SystemCertificates;
@@ -33,6 +35,8 @@ import de.willuhn.jameica.messaging.MessageConsumer;
 import de.willuhn.jameica.messaging.QueryMessage;
 import de.willuhn.jameica.system.Application;
 import de.willuhn.jameica.system.BootstrapSettings;
+import de.willuhn.jameica.system.OperationCanceledException;
+import de.willuhn.logging.Logger;
 import de.willuhn.util.ApplicationException;
 import de.willuhn.util.I18N;
 
@@ -52,6 +56,8 @@ public class Settings extends AbstractView implements Extendable
    * Der Tabfolder.
    */
   private TabFolder folder = null;
+
+  private SettingsControl control;
   
   /**
    * @see de.willuhn.jameica.gui.AbstractView#bind()
@@ -62,7 +68,8 @@ public class Settings extends AbstractView implements Extendable
 		final I18N i18n = Application.getI18n();
 
 		GUI.getView().setTitle(i18n.tr("Einstellungen"));
-		final SettingsControl control = new SettingsControl(this);
+		this.control = new SettingsControl(this);
+		final SettingsControl control = this.control;
 
     /////////////////////////////////////////////////////////////////
     // System-Einstellungen
@@ -222,6 +229,25 @@ public class Settings extends AbstractView implements Extendable
    */
   public void unbind() throws ApplicationException
   {
+    if (this.control != null && this.control.getIconBarSettings().hasChanged())
+    {
+      UnsavedChangesDialog dialog = new UnsavedChangesDialog(AbstractDialog.POSITION_CENTER);
+      Integer result;
+      try
+      {
+        result = dialog.open();
+      }
+      catch (Exception e)
+      {
+        Logger.error("unable to show unsaved changes dialog",e);
+        throw new OperationCanceledException(e);
+      }
+      if (result == null || result.intValue() == UnsavedChangesDialog.CANCEL)
+        throw new OperationCanceledException();
+      if (result.intValue() == UnsavedChangesDialog.SAVE && !this.control.handleStore())
+        throw new OperationCanceledException();
+    }
+
     Application.getMessagingFactory().getMessagingQueue(this.getExtendableID()).unRegisterMessageConsumer(this.mc);
     
     // Wir merken uns das aktive Tab

@@ -15,6 +15,8 @@ import java.util.List;
 
 import org.apache.commons.lang.StringUtils;
 
+import de.willuhn.datasource.GenericIterator;
+import de.willuhn.jameica.system.Application;
 import de.willuhn.jameica.system.Settings;
 import de.willuhn.logging.Logger;
 
@@ -124,7 +126,23 @@ public final class IconBarSettings
 
       String name = SETTINGS.getString(prefix + "name",id);
       String icon = StringUtils.trimToNull(SETTINGS.getString(prefix + "icon",null));
-      entries.add(new IconBarEntry(type,id,name,icon));
+      IconBarEntry entry = new IconBarEntry(type,id,name,icon);
+      entry.setVisible(SETTINGS.getBoolean(prefix + "visible",true));
+      try
+      {
+        entry.setShortcut(IconBarShortcut.parse(SETTINGS.getString(prefix + "shortcut",null)));
+      }
+      catch (IllegalArgumentException e)
+      {
+        Logger.warn("invalid icon bar shortcut for " + type + "/" + id + ": " + e.getMessage());
+      }
+      entries.add(entry);
+    }
+    if (!SETTINGS.getBoolean("shortcuts.defaults.created",false))
+    {
+      addShortcutDefaultsFromManifest(entries,false);
+      setEntries(entries);
+      SETTINGS.setAttribute("shortcuts.defaults.created",true);
     }
     return entries;
   }
@@ -152,6 +170,8 @@ public final class IconBarSettings
       SETTINGS.setAttribute(prefix + "id",entry.getItemId());
       SETTINGS.setAttribute(prefix + "name",entry.getName());
       SETTINGS.setAttribute(prefix + "icon",entry.getIcon());
+      SETTINGS.setAttribute(prefix + "visible",entry.isVisible());
+      SETTINGS.setAttribute(prefix + "shortcut",entry.getShortcut() != null ? entry.getShortcut().toString() : null);
     }
   }
 
@@ -235,13 +255,71 @@ public final class IconBarSettings
       return;
 
     List<IconBarEntry> defaults = new ArrayList<IconBarEntry>();
+    IconBarEntry settings = new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.settings","Einstellungen",null);
+    defaults.add(settings);
+    addShortcutDefaultsFromManifest(defaults,true);
+    defaults.remove(settings);
     defaults.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.start","Start",null));
     defaults.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.appointments","Termine",null));
-    defaults.add(new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.settings","Einstellungen",null));
+    defaults.add(settings);
     setEntries(defaults);
+    SETTINGS.setAttribute("shortcuts.defaults.created",true);
     SETTINGS.setAttribute(KEY_DEFAULT,true);
   }
 
+  private static void addShortcutDefaultsFromManifest(List<IconBarEntry> entries, boolean newDefaults)
+  {
+    try
+    {
+      MenuItem menu = Application.getManifest().getMenu();
+      if (menu == null)
+        throw new IllegalStateException("Jameica menu is missing from the manifest");
+      addShortcutDefaults(entries,menu,newDefaults);
+    }
+    catch (RemoteException e)
+    {
+      Logger.error("unable to initialize default menu shortcuts",e);
+      throw new IllegalStateException("Unable to initialize default menu shortcuts",e);
+    }
+  }
+
+  static void addShortcutDefaults(List<IconBarEntry> entries, MenuItem item, boolean newDefaults) throws RemoteException
+  {
+    if (item == null)
+      return;
+
+    String value = item.getShortcut();
+    if (StringUtils.isNotBlank(value))
+    {
+      IconBarShortcut shortcut = IconBarShortcut.fromKeyStroke(de.willuhn.jameica.gui.util.SWTUtil.getKeyStroke(value));
+      if (shortcut == null)
+        throw new IllegalArgumentException("Invalid menu shortcut: " + value);
+      IconBarEntry existing = null;
+      boolean conflict = false;
+      for (IconBarEntry entry:entries)
+      {
+        if (IconBarEntry.TYPE_MENU.equals(entry.getType()) && item.getID().equals(entry.getItemId()))
+          existing = entry;
+        if (shortcut.equals(entry.getShortcut()))
+          conflict = true;
+      }
+      if (existing == null)
+      {
+        existing = new IconBarEntry(IconBarEntry.TYPE_MENU,item.getID(),item.getName(),null);
+        existing.setVisible(false);
+        entries.add(existing);
+        if (!conflict)
+          existing.setShortcut(shortcut);
+      }
+      else if (newDefaults && !conflict)
+        existing.setShortcut(shortcut);
+    }
+
+    GenericIterator children = item.getChildren();
+    if (children != null)
+      while (children.hasNext())
+        addShortcutDefaults(entries,(MenuItem) children.next(),newDefaults);
+  }
   /**
    * Loescht einen gespeicherten Eintrag.
    * @param index Index.
@@ -253,5 +331,7 @@ public final class IconBarSettings
     SETTINGS.setAttribute(prefix + "id",(String)null);
     SETTINGS.setAttribute(prefix + "name",(String)null);
     SETTINGS.setAttribute(prefix + "icon",(String)null);
+    SETTINGS.setAttribute(prefix + "visible",(String)null);
+    SETTINGS.setAttribute(prefix + "shortcut",(String)null);
   }
 }

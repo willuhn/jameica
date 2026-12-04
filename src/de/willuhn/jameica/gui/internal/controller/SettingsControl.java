@@ -448,7 +448,7 @@ public class SettingsControl extends AbstractControl
   /**
    * Speichert die Einstellungen.
    */
-  public void handleStore()
+  public boolean handleStore()
   {
 
   	try
@@ -499,22 +499,31 @@ public class SettingsControl extends AbstractControl
       boolean navigationVisible = ((Boolean)getNavigationVisible().getValue()).booleanValue();
       Customizing.SETTINGS.setAttribute("application.hidenavigation",!navigationVisible);
       GUI.toggleNavigation();
-      getIconBarSettings().apply();
+      if (!getIconBarSettings().apply())
+      {
+        Application.getMessagingFactory().sendMessage(new StatusBarMessage(
+            i18n.tr("Die Symbolleisten-Einstellungen konnten nicht gespeichert werden."),
+            StatusBarMessage.TYPE_ERROR));
+        return false;
+      }
       
       Application.getMessagingFactory().sendSyncMessage(new SettingsChangedMessage());
       Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Einstellungen gespeichert."),StatusBarMessage.TYPE_SUCCESS));
 
       if (restartNeeded)
         Application.getCallback().notifyUser(i18n.tr("Bitte starten Sie Jameica neu, damit alle Änderungen wirksam werden."));
+      return true;
     }
     catch (ApplicationException ae)
     {
       Application.getMessagingFactory().sendMessage(new StatusBarMessage(ae.getMessage(),StatusBarMessage.TYPE_ERROR));
+      return false;
     }
     catch (Exception e)
     {
     	Logger.error("error while writing config",e);
       Application.getMessagingFactory().sendMessage(new StatusBarMessage(Application.getI18n().tr("Fehler beim Speichern der Einstellungen."),StatusBarMessage.TYPE_ERROR));
+      return false;
     }
   	
   }
