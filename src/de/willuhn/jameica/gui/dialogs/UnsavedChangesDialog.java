@@ -36,22 +36,22 @@ public class UnsavedChangesDialog extends AbstractDialog<Integer>
   @Override
   protected void paint(Composite parent) throws Exception
   {
-    setTitle(i18n.tr("Nicht gespeichert"));
+    setTitle(i18n.tr("Ansicht verlassen?"));
 
     Container container = new SimpleContainer(parent);
-    container.addText(i18n.tr("Die Änderungen wurden noch nicht gespeichert.\n"
-        + "Sollen sie vor dem Verlassen gespeichert werden?"),true);
+    container.addText(i18n.tr("Es gibt ungespeicherte Änderungen.\n"
+        + "Möchten Sie diese speichern, bevor Sie die Ansicht verlassen?"),true);
 
     ButtonArea buttons = new ButtonArea();
-    buttons.addButton(i18n.tr("Speichern"),new Action()
+    buttons.addButton(i18n.tr("Speichern und verlassen"),new Action()
     {
       public void handleAction(Object context) throws ApplicationException
       {
         result = SAVE;
         close();
       }
-    },null,true,"document-save.png");
-    buttons.addButton(i18n.tr("Ohne Speichern verlassen"),new Action()
+    },null,false,"document-save.png");
+    buttons.addButton(i18n.tr("Änderungen verwerfen und verlassen"),new Action()
     {
       public void handleAction(Object context) throws ApplicationException
       {
@@ -59,14 +59,14 @@ public class UnsavedChangesDialog extends AbstractDialog<Integer>
         close();
       }
     },null,false,"edit-undo.png");
-    buttons.addButton(i18n.tr("Abbrechen"),new Action()
+    buttons.addButton(i18n.tr("Weiter bearbeiten"),new Action()
     {
       public void handleAction(Object context) throws ApplicationException
       {
         result = CANCEL;
         close();
       }
-    },null,false,"process-stop.png");
+    },null,true,"process-stop.png");
     container.addButtonArea(buttons);
   }
 
