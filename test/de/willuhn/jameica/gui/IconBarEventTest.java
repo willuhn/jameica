@@ -114,6 +114,57 @@ public class IconBarEventTest
   }
 
   @Test
+  public void modalShellDoesNotRunGlobalShortcut() throws Exception
+  {
+    Display display = new Display();
+    Shell main = new Shell(display);
+    Shell dialog = new Shell(main,SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL);
+    try
+    {
+      IconBar iconBar = new IconBar();
+      Field container = IconBar.class.getDeclaredField("container");
+      container.setAccessible(true);
+      container.set(iconBar,new org.eclipse.swt.widgets.Composite(main,SWT.NONE));
+      Method modal = IconBar.class.getDeclaredMethod("isModalContext",Display.class);
+      modal.setAccessible(true);
+      main.open();
+      while (display.readAndDispatch()) {}
+      Assert.assertEquals(Boolean.FALSE,modal.invoke(iconBar,display));
+      dialog.open();
+      dialog.forceActive();
+      while (display.readAndDispatch()) {}
+      Assert.assertSame(dialog,display.getActiveShell());
+      Assert.assertEquals(Boolean.TRUE,modal.invoke(iconBar,display));
+      IconBarEntry entry = new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.quit","Quit",null);
+      entry.setShortcut(IconBarShortcut.parse("CTRL+Q"));
+      Field entries = IconBar.class.getDeclaredField("shortcutEntries");
+      entries.setAccessible(true);
+      entries.set(iconBar,java.util.Collections.singletonList(entry));
+      Method handler = IconBar.class.getDeclaredMethod("handleShortcut",Event.class);
+      handler.setAccessible(true);
+      Event shortcut = new Event();
+      shortcut.display = display;
+      shortcut.type = SWT.KeyDown;
+      shortcut.keyCode = 'q';
+      shortcut.stateMask = SWT.CTRL;
+      shortcut.doit = true;
+      handler.invoke(iconBar,shortcut);
+      Assert.assertEquals(SWT.KeyDown,shortcut.type);
+      Assert.assertTrue(shortcut.doit);
+      dialog.close();
+      main.forceActive();
+      while (display.readAndDispatch()) {}
+      Assert.assertEquals(Boolean.FALSE,modal.invoke(iconBar,display));
+    }
+    finally
+    {
+      if (!dialog.isDisposed()) dialog.dispose();
+      main.dispose();
+      display.dispose();
+    }
+  }
+
+  @Test
   public void consumedKeyReleaseDoesNotReachOtherListeners() throws Exception
   {
     IconBar iconBar = new IconBar();

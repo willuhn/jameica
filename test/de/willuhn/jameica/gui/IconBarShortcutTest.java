@@ -204,6 +204,10 @@ public class IconBarShortcutTest
     Assert.assertEquals("Alt+Links",shortcut.getLabel());
     de.willuhn.util.I18N english = new de.willuhn.util.I18N("lang/system_messages",java.util.Locale.ENGLISH,IconBarShortcutTest.class.getClassLoader());
     Assert.assertEquals("Alt+Left",shortcut.getLabel(key -> english.tr(key)));
+    Assert.assertEquals("Leave view?",english.tr("Ansicht verlassen?"));
+    Assert.assertEquals("Continue editing",english.tr("Weiter bearbeiten"));
+    Assert.assertEquals("There are unsaved changes.\nWould you like to save them before leaving the view?",
+        english.tr("Es gibt ungespeicherte Änderungen.\nMöchten Sie diese speichern, bevor Sie die Ansicht verlassen?"));
     Assert.assertEquals("Visible",english.tr("Sichtbar"));
     Assert.assertEquals("Hide entry",english.tr("Eintrag ausblenden"));
     Assert.assertEquals("Show entry",english.tr("Eintrag einblenden"));

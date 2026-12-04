@@ -357,6 +357,19 @@ public class IconBar implements Part
     toolItem.setWidth(IconBarSettings.getIconSize() + 8);
   }
 
+  private boolean isModalContext(org.eclipse.swt.widgets.Display display)
+  {
+    org.eclipse.swt.widgets.Shell active = display.getActiveShell();
+    while (active != null && active != this.container.getShell())
+    {
+      if ((active.getStyle() & (SWT.PRIMARY_MODAL | SWT.APPLICATION_MODAL | SWT.SYSTEM_MODAL)) != 0)
+        return true;
+      active = active.getParent() instanceof org.eclipse.swt.widgets.Shell
+          ? (org.eclipse.swt.widgets.Shell) active.getParent() : null;
+    }
+    return false;
+  }
+
   private void handleShortcut(Event event)
   {
     if (ShortcutInput.isCapturingShortcut(event.display))
@@ -368,6 +381,9 @@ public class IconBar implements Part
       }
       return;
     }
+
+    if (isModalContext(event.display))
+      return;
 
     for (IconBarEntry entry:this.shortcutEntries)
     {
@@ -392,7 +408,7 @@ public class IconBar implements Part
         event.doit = false;
         event.type = SWT.None;
         this.container.getDisplay().asyncExec(() -> {
-          if (this.container.isDisposed())
+          if (this.container.isDisposed() || isModalContext(event.display))
             return;
           try
           {

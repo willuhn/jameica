@@ -133,6 +133,15 @@ public class Navigation implements Part
       }
     });
     createContextMenu();
+
+    Listener focusNavigation = e -> {
+      if (e.stateMask == SWT.ALT && e.character == 'n' && !mainTree.isDisposed()
+          && e.widget instanceof org.eclipse.swt.widgets.Control
+          && ((org.eclipse.swt.widgets.Control) e.widget).getShell() == mainTree.getShell())
+        mainTree.setFocus();
+    };
+    GUI.getDisplay().addFilter(SWT.KeyUp,focusNavigation);
+    mainTree.addDisposeListener(e -> e.display.removeFilter(SWT.KeyUp,focusNavigation));
     
     //////////////
     // Globaler Listener, damit die Tastatur-Bedienung auch unter Windows funktioniert

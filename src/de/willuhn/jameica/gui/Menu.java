@@ -51,6 +51,7 @@ public class Menu
   
   // Lookup von der ID eines Elements zum Menu-Item und dem Plugin
   private Map<String,MenuData> idLookup = new HashMap<>();
+  private final java.util.Set<MenuItem> systemItems = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<MenuItem,Boolean>());
   
   /**
    * Erzeugt eine neue Instanz des Dropdown-Menus.
@@ -67,7 +68,9 @@ public class Menu
   		parent.setMenuBar(mainMenu);
 
 		// System-Menu laden
-		load(Application.getManifest().getMenu(),mainMenu,"Jameica",IconBarSettings.getEntries());
+		MenuItem systemMenu = Application.getManifest().getMenu();
+    rememberSystemItems(systemMenu,this.systemItems);
+    load(systemMenu,mainMenu,"Jameica",IconBarSettings.getEntries());
   }
 
   /**
@@ -157,7 +160,7 @@ public class Menu
     // Shortcut vorhanden?
     IconBarEntry configured = getConfiguredEntry(entries,element.getID());
     IconBarShortcut configuredShortcut = configured != null ? configured.getShortcut() : null;
-    boolean managed = configured != null || "Jameica".equals(plugin);
+    boolean managed = configured != null || this.systemItems.contains(element);
     KeyStroke shortcut = managed ? (configuredShortcut != null ? configuredShortcut.getKeyStroke() : null)
         : SWTUtil.getKeyStroke(element.getShortcut());
     if (!managed && shortcut != null)
@@ -289,6 +292,16 @@ public class Menu
     return result;
   }
 
+  static void rememberSystemItems(MenuItem item, java.util.Set<MenuItem> systemItems) throws RemoteException
+  {
+    if (item == null || !systemItems.add(item))
+      return;
+    GenericIterator children = item.getChildren();
+    if (children != null)
+      while (children.hasNext())
+        rememberSystemItems((MenuItem) children.next(),systemItems);
+  }
+
   private IconBarEntry getConfiguredEntry(List<IconBarEntry> entries, String id)
   {
     for (IconBarEntry entry:entries)
@@ -315,8 +328,8 @@ public class Menu
         IconBarEntry configured = getConfiguredEntry(entries,data.item.getID());
         KeyStroke shortcut = configured != null
             ? (configured.getShortcut() != null ? configured.getShortcut().getKeyStroke() : null)
-            : ("Jameica".equals(data.plugin) ? null : SWTUtil.getKeyStroke(data.item.getShortcut()));
-        boolean managed = configured != null || "Jameica".equals(data.plugin);
+            : (this.systemItems.contains(data.item) ? null : SWTUtil.getKeyStroke(data.item.getShortcut()));
+        boolean managed = configured != null || this.systemItems.contains(data.item);
         boolean conflict = false;
         if (!managed && shortcut != null)
         {

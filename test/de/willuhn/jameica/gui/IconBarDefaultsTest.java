@@ -70,6 +70,24 @@ public class IconBarDefaultsTest
       Assert.assertNull(find(entries,"jameica.menu.quit"));
       Assert.assertEquals("jameica.menu.settings",entries.get(0).getItemId());
 
+      List<IconBarEntry> legacy = new ArrayList<IconBarEntry>();
+      IconBarEntry legacySettings = new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.settings","Settings",null);
+      legacy.add(legacySettings);
+      IconBarSettings.setEntries(legacy);
+      Field settingsField = IconBarSettings.class.getDeclaredField("SETTINGS");
+      settingsField.setAccessible(true);
+      de.willuhn.jameica.system.Settings stored = (de.willuhn.jameica.system.Settings) settingsField.get(null);
+      stored.setAttribute("shortcuts.defaults.created",false);
+      List<IconBarEntry> migrated = IconBarSettings.getEntries();
+      Assert.assertNull(find(migrated,"jameica.menu.settings").getShortcut());
+      find(migrated,"jameica.menu.settings").setShortcut(null);
+      IconBarSettings.setEntries(migrated);
+      Assert.assertNull(find(IconBarSettings.getEntries(),"jameica.menu.settings").getShortcut());
+      find(migrated,"jameica.menu.settings").setShortcut(IconBarShortcut.parse("CTRL+SHIFT+E"));
+      IconBarSettings.setEntries(migrated);
+      stored.setAttribute("shortcuts.defaults.created",false);
+      Assert.assertEquals(IconBarShortcut.parse("CTRL+SHIFT+E"),find(IconBarSettings.getEntries(),"jameica.menu.settings").getShortcut());
+
       List<IconBarEntry> existing = new ArrayList<IconBarEntry>();
       IconBarEntry occupied = new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"other","Other",null);
       occupied.setShortcut(IconBarShortcut.parse("CTRL+L"));
@@ -80,6 +98,18 @@ public class IconBarDefaultsTest
       Assert.assertNull(find(existing,"jameica.menu.bookmarks").getShortcut());
       Assert.assertNull(settings.getShortcut());
       Assert.assertEquals(IconBarShortcut.parse("ALT+ARROW_LEFT"),find(existing,"jameica.menu.back").getShortcut());
+
+      Manifest system = new Manifest(new java.io.ByteArrayInputStream(Files.readAllBytes(new File("plugin.xml").toPath())));
+      MenuItem systemMenu = system.getMenu();
+      java.util.Set<MenuItem> systemItems = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<MenuItem,Boolean>());
+      Menu.rememberSystemItems(systemMenu,systemItems);
+      MenuItem parentMenu = (MenuItem) systemMenu.getChildren().next();
+      MenuItem original = (MenuItem) parentMenu.getChildren().next();
+      Assert.assertTrue(systemItems.contains(original));
+      Manifest plugin = new Manifest(new java.io.ByteArrayInputStream(Files.readAllBytes(new File("plugin.xml").toPath())));
+      MenuItem extension = (MenuItem) ((MenuItem) plugin.getMenu().getChildren().next()).getChildren().next();
+      parentMenu.addChild(extension);
+      Assert.assertFalse(systemItems.contains(extension));
 
       String xml = new String(Files.readAllBytes(new File("plugin.xml").toPath()),"ISO-8859-1");
       Assert.assertTrue(xml.contains("shortcut=\"CTRL+L\""));
