@@ -255,18 +255,13 @@ public final class IconBarSettings
       return;
 
     List<IconBarEntry> defaults = new ArrayList<IconBarEntry>();
-    IconBarEntry settings = new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.settings","Einstellungen",null);
-    defaults.add(settings);
     addShortcutDefaultsFromManifest(defaults,true);
-    defaults.remove(settings);
     defaults.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.start","Start",null));
     defaults.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.appointments","Termine",null));
-    defaults.add(settings);
     setEntries(defaults);
     SETTINGS.setAttribute("shortcuts.defaults.created",true);
     SETTINGS.setAttribute(KEY_DEFAULT,true);
   }
-
   private static void addShortcutDefaultsFromManifest(List<IconBarEntry> entries, boolean newDefaults)
   {
     try

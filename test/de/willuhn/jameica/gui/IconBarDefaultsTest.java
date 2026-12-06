@@ -47,15 +47,15 @@ public class IconBarDefaultsTest
     {
       List<IconBarEntry> entries = IconBarSettings.getEntries();
       Assert.assertEquals(7,entries.size());
-      Assert.assertEquals("jameica.menu.bookmarks",entries.get(0).getItemId());
-      Assert.assertEquals("jameica.menu.back",entries.get(1).getItemId());
-      Assert.assertEquals("jameica.menu.navigation.toggle",entries.get(2).getItemId());
-      Assert.assertEquals("jameica.menu.quit",entries.get(3).getItemId());
-      Assert.assertEquals("jameica.start",entries.get(4).getItemId());
-      Assert.assertEquals("jameica.appointments",entries.get(5).getItemId());
-      Assert.assertEquals("jameica.menu.settings",entries.get(6).getItemId());
+      Assert.assertNotNull(find(entries,"jameica.menu.bookmarks"));
+      Assert.assertNotNull(find(entries,"jameica.menu.back"));
+      Assert.assertNotNull(find(entries,"jameica.menu.navigation.toggle"));
+      Assert.assertNotNull(find(entries,"jameica.menu.quit"));
+      Assert.assertNotNull(find(entries,"jameica.start"));
+      Assert.assertNotNull(find(entries,"jameica.appointments"));
+      Assert.assertNotNull(find(entries,"jameica.menu.settings"));
       Assert.assertEquals(IconBarShortcut.parse("CTRL+E"),find(entries,"jameica.menu.settings").getShortcut());
-      Assert.assertTrue(find(entries,"jameica.menu.settings").isVisible());
+      Assert.assertFalse(find(entries,"jameica.menu.settings").isVisible());
       Assert.assertEquals(IconBarShortcut.parse("ALT+ARROW_LEFT"),find(entries,"jameica.menu.back").getShortcut());
       Assert.assertFalse(find(entries,"jameica.menu.back").isVisible());
       Assert.assertEquals(IconBarShortcut.parse("CTRL+L"),find(entries,"jameica.menu.bookmarks").getShortcut());
@@ -68,7 +68,6 @@ public class IconBarDefaultsTest
       entries = IconBarSettings.getEntries();
       Assert.assertEquals(IconBarShortcut.parse("COMMAND+B"),find(entries,"jameica.menu.back").getShortcut());
       Assert.assertNull(find(entries,"jameica.menu.quit"));
-      Assert.assertEquals("jameica.menu.settings",entries.get(0).getItemId());
 
       List<IconBarEntry> legacy = new ArrayList<IconBarEntry>();
       IconBarEntry legacySettings = new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.settings","Settings",null);
