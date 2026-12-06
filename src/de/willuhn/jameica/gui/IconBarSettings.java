@@ -11,6 +11,8 @@ package de.willuhn.jameica.gui;
 
 import java.rmi.RemoteException;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 
 import org.apache.commons.lang.StringUtils;
@@ -202,6 +204,32 @@ public final class IconBarSettings
     return false;
   }
 
+  /**
+   * Filtert bereits konfigurierte Ziele aus einer Auswahl.
+   * @param candidates verfuegbare Ziele.
+   * @return noch nicht konfigurierte Ziele in urspruenglicher Reihenfolge.
+   */
+  public static List<IconBarEntry> filterAvailable(List<IconBarEntry> candidates)
+  {
+    Set<String> configured = new HashSet<String>();
+    for (IconBarEntry entry:getEntries())
+      configured.add(entry.getType() + ":" + entry.getItemId());
+
+    List<IconBarEntry> available = new ArrayList<IconBarEntry>();
+    Set<String> included = new HashSet<String>();
+    if (candidates == null)
+      return available;
+
+    for (IconBarEntry entry:candidates)
+    {
+      if (entry == null)
+        continue;
+      String key = entry.getType() + ":" + entry.getItemId();
+      if (!configured.contains(key) && included.add(key))
+        available.add(entry);
+    }
+    return available;
+  }
   /**
    * Fuegt einen Eintrag hinzu.
    * @param entry Eintrag.

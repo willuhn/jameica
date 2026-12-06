@@ -61,6 +61,15 @@ public class IconBarDefaultsTest
       Assert.assertEquals(IconBarShortcut.parse("CTRL+L"),find(entries,"jameica.menu.bookmarks").getShortcut());
       Assert.assertEquals(IconBarShortcut.parse("ALT+N"),find(entries,"jameica.menu.navigation.toggle").getShortcut());
       Assert.assertEquals(IconBarShortcut.parse("CTRL+Q"),find(entries,"jameica.menu.quit").getShortcut());
+      List<IconBarEntry> candidates = new ArrayList<IconBarEntry>();
+      candidates.add(new IconBarEntry(IconBarEntry.TYPE_MENU,"jameica.menu.back","Back",null));
+      candidates.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"new.target","New target",null));
+      candidates.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"new.target","Duplicate",null));
+      candidates.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.menu.back","Different type",null));
+      List<IconBarEntry> available = IconBarSettings.filterAvailable(candidates);
+      Assert.assertEquals(2,available.size());
+      Assert.assertEquals("new.target",available.get(0).getItemId());
+      Assert.assertEquals(IconBarEntry.TYPE_NAVIGATION,available.get(1).getType());
       find(entries,"jameica.menu.back").setShortcut(IconBarShortcut.parse("COMMAND+B"));
       entries.remove(find(entries,"jameica.menu.quit"));
       entries.add(0,entries.remove(entries.size()-1));

@@ -619,6 +619,7 @@ public class IconBarSettingsPart implements Part
         items.addAll(GUI.getNavigation().getActionItems());
         items.addAll(GUI.getMenu().getActionItems());
         items.addAll(de.willuhn.jameica.gui.IconBar.getBookmarkItems());
+        items = IconBarSettings.filterAvailable(items);
         SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
         dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
         dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
@@ -630,12 +631,6 @@ public class IconBarSettingsPart implements Part
         if (entry == null)
           return;
 
-        for (Object current:getTable().getItems(false))
-        {
-          IconBarEntry e = (IconBarEntry) current;
-          if (e.getType().equals(entry.getType()) && e.getItemId().equals(entry.getItemId()))
-            return;
-        }
 
         getTable().addItem(entry);
         getTable().select(entry);

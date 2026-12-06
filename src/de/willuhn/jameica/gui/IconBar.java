@@ -234,6 +234,7 @@ public class IconBar implements Part
       if (GUI.getMenu() != null)
         items.addAll(GUI.getMenu().getActionItems());
       items.addAll(getBookmarkItems());
+      items = IconBarSettings.filterAvailable(items);
 
       SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
       dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
