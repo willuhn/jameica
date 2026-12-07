@@ -51,6 +51,7 @@ public class Menu
   
   // Lookup von der ID eines Elements zum Menu-Item und dem Plugin
   private Map<String,MenuData> idLookup = new HashMap<>();
+  private final List<MenuItem> pluginShortcutItems = new ArrayList<MenuItem>();
   private final java.util.Set<MenuItem> systemItems = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<MenuItem,Boolean>());
   
   /**
@@ -187,6 +188,9 @@ public class Menu
       }
       else
       {
+        if (!this.systemItems.contains(element) && org.apache.commons.lang.StringUtils.isNotBlank(element.getShortcut()))
+          this.pluginShortcutItems.add(element);
+
         item.addListener(SWT.Selection, new Listener()
         {
           public void handleEvent(Event event)
@@ -290,6 +294,18 @@ public class Menu
       }
     }
     return result;
+  }
+
+  void initializePluginShortcuts()
+  {
+    try
+    {
+      IconBarSettings.addPluginShortcutDefaults(this.pluginShortcutItems);
+    }
+    catch (RemoteException e)
+    {
+      Logger.error("unable to initialize plugin menu shortcuts",e);
+    }
   }
 
   static void rememberSystemItems(MenuItem item, java.util.Set<MenuItem> systemItems) throws RemoteException

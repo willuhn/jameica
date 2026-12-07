@@ -126,6 +126,51 @@ public class IconBarDefaultsTest
       IconBarSettings.addShortcutDefaults(changed,new Manifest(new java.io.ByteArrayInputStream(modified)).getMenu(),false);
       Assert.assertEquals(IconBarShortcut.parse("CTRL+SHIFT+L"),find(changed,"jameica.menu.bookmarks").getShortcut());
 
+      String pluginXml = xml.replace("jameica.menu.quit","hibiscus.menu.transfer.sepaueb")
+          .replace("shortcut=\"CTRL+Q\"","shortcut=\"ALT+U\"")
+          .replace("jameica.menu.","testplugin.menu.")
+          .replace("shortcut=\"ALT+N\"","shortcut=\"ALT+F4\"");
+      Manifest pluginDefaults = new Manifest(new java.io.ByteArrayInputStream(pluginXml.getBytes("ISO-8859-1")));
+      List<MenuItem> pluginItems = new ArrayList<MenuItem>();
+      collectShortcutItems(pluginDefaults.getMenu(),pluginItems);
+      Assert.assertEquals(5,pluginItems.size());
+      List<IconBarEntry> savedPluginEntries = new ArrayList<IconBarEntry>();
+      IconBarEntry occupiedPluginShortcut = new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"occupied","Occupied",null);
+      occupiedPluginShortcut.setShortcut(IconBarShortcut.parse("CTRL+L"));
+      savedPluginEntries.add(occupiedPluginShortcut);
+      IconBarEntry clearedPluginShortcut = new IconBarEntry(IconBarEntry.TYPE_MENU,"testplugin.menu.back","Back",null);
+      savedPluginEntries.add(clearedPluginShortcut);
+      IconBarEntry customPluginShortcut = new IconBarEntry(IconBarEntry.TYPE_MENU,"testplugin.menu.settings","Settings",null);
+      customPluginShortcut.setShortcut(IconBarShortcut.parse("CTRL+SHIFT+E"));
+      savedPluginEntries.add(customPluginShortcut);
+      IconBarSettings.setEntries(savedPluginEntries);
+      IconBarSettings.addPluginShortcutDefaults(pluginItems);
+      List<IconBarEntry> imported = IconBarSettings.getEntries();
+      Assert.assertEquals(5,imported.size());
+      Assert.assertNull(find(imported,"testplugin.menu.back").getShortcut());
+      Assert.assertEquals(IconBarShortcut.parse("CTRL+SHIFT+E"),find(imported,"testplugin.menu.settings").getShortcut());
+      Assert.assertNull(find(imported,"testplugin.menu.bookmarks").getShortcut());
+      Assert.assertFalse(find(imported,"testplugin.menu.bookmarks").isVisible());
+      Assert.assertEquals(IconBarShortcut.parse("ALT+U"),find(imported,"hibiscus.menu.transfer.sepaueb").getShortcut());
+      Assert.assertFalse(find(imported,"hibiscus.menu.transfer.sepaueb").isVisible());
+      Assert.assertNull(find(imported,"testplugin.menu.navigation.toggle"));
+      imported.remove(find(imported,"hibiscus.menu.transfer.sepaueb"));
+      IconBarSettings.setEntries(imported);
+      IconBarSettings.addPluginShortcutDefaults(pluginItems);
+      Assert.assertNull(find(IconBarSettings.getEntries(),"hibiscus.menu.transfer.sepaueb"));
+      Assert.assertEquals(4,IconBarSettings.getEntries().size());
+
+      String laterPluginXml = xml.replace("jameica.menu.","laterplugin.menu.");
+      Manifest laterPlugin = new Manifest(new java.io.ByteArrayInputStream(laterPluginXml.getBytes("ISO-8859-1")));
+      List<MenuItem> laterItems = new ArrayList<MenuItem>();
+      collectShortcutItems(laterPlugin.getMenu(),laterItems);
+      IconBarSettings.addPluginShortcutDefaults(laterItems);
+      List<IconBarEntry> withLaterPlugin = IconBarSettings.getEntries();
+      Assert.assertEquals(9,withLaterPlugin.size());
+      Assert.assertEquals(IconBarShortcut.parse("ALT+ARROW_LEFT"),find(withLaterPlugin,"laterplugin.menu.back").getShortcut());
+      Assert.assertFalse(find(withLaterPlugin,"laterplugin.menu.back").isVisible());
+      Assert.assertNull(find(withLaterPlugin,"hibiscus.menu.transfer.sepaueb"));
+
       Field platformField = application.getDeclaredField("platform");
       platformField.setAccessible(true);
       Object previousPlatform = platformField.get(instance);
@@ -157,6 +202,16 @@ public class IconBarDefaultsTest
         for (File file:files) Files.delete(file.toPath());
       Files.delete(dir.toPath());
     }
+  }
+
+  private static void collectShortcutItems(MenuItem item, List<MenuItem> result) throws Exception
+  {
+    if (item.getShortcut() != null)
+      result.add(item);
+    de.willuhn.datasource.GenericIterator children = item.getChildren();
+    if (children != null)
+      while (children.hasNext())
+        collectShortcutItems((MenuItem) children.next(),result);
   }
 
   private static IconBarEntry find(List<IconBarEntry> entries, String id)

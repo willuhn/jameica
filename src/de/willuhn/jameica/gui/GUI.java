@@ -339,6 +339,9 @@ public class GUI implements ApplicationController
       //
       ////////////////////////////////////////////////////////////////////////
 
+      if (menu != null)
+        menu.initializePluginShortcuts();
+
       navi.filter.finishInitialLoading();
 
       if (iconBar != null)

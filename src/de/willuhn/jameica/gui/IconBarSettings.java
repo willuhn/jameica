@@ -290,6 +290,65 @@ public final class IconBarSettings
     SETTINGS.setAttribute("shortcuts.defaults.created",true);
     SETTINGS.setAttribute(KEY_DEFAULT,true);
   }
+  /**
+   * Initialisiert Shortcuts geladener Plugin-Menueaktionen einmalig.
+   * @param items geladene Plugin-Menueaktionen.
+   */
+  static void addPluginShortcutDefaults(List<MenuItem> items) throws RemoteException
+  {
+    List<IconBarEntry> entries = getEntries();
+    List<String> initialized = new ArrayList<String>();
+    boolean changed = false;
+    for (MenuItem item:items)
+    {
+      String value = item.getShortcut();
+      if (StringUtils.isBlank(value))
+        continue;
+
+      String key = "plugin.shortcut.initialized." + java.util.Base64.getUrlEncoder().withoutPadding()
+          .encodeToString(item.getID().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      if (SETTINGS.getBoolean(key,false) || initialized.contains(key))
+        continue;
+
+      IconBarShortcut shortcut;
+      try
+      {
+        shortcut = IconBarShortcut.fromKeyStroke(de.willuhn.jameica.gui.util.SWTUtil.getKeyStroke(value));
+        if (shortcut == null)
+          throw new IllegalArgumentException("Invalid menu shortcut: " + value);
+      }
+      catch (IllegalArgumentException e)
+      {
+        Logger.warn("unsupported plugin menu shortcut for " + item.getID() + ": " + value);
+        continue;
+      }
+
+      boolean present = false;
+      boolean conflict = false;
+      for (IconBarEntry entry:entries)
+      {
+        if (IconBarEntry.TYPE_MENU.equals(entry.getType()) && item.getID().equals(entry.getItemId()))
+          present = true;
+        if (shortcut.equals(entry.getShortcut()))
+          conflict = true;
+      }
+      if (!present)
+      {
+        IconBarEntry entry = new IconBarEntry(IconBarEntry.TYPE_MENU,item.getID(),item.getName(),null);
+        entry.setVisible(false);
+        if (!conflict)
+          entry.setShortcut(shortcut);
+        entries.add(entry);
+        changed = true;
+      }
+      initialized.add(key);
+    }
+    if (changed)
+      setEntries(entries);
+    for (String key:initialized)
+      SETTINGS.setAttribute(key,true);
+  }
+
   private static void addShortcutDefaultsFromManifest(List<IconBarEntry> entries, boolean newDefaults)
   {
     try
