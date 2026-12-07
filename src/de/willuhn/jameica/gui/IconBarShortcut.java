@@ -108,10 +108,10 @@ public final class IconBarShortcut
   String getLabel(java.util.function.Function<String,String> translate)
   {
     List<String> parts = new ArrayList<String>();
-    if ((this.modifierMask & SWT.ALT) != 0) parts.add(translate.apply("Alt"));
-    if ((this.modifierMask & SWT.CTRL) != 0) parts.add(translate.apply("Strg"));
-    if ((this.modifierMask & SWT.SHIFT) != 0) parts.add(translate.apply("Shift"));
-    if ((this.modifierMask & SWT.COMMAND) != 0) parts.add(translate.apply("Command"));
+    if ((this.modifierMask & SWT.ALT) != 0) parts.add(translate.apply("ALT"));
+    if ((this.modifierMask & SWT.CTRL) != 0) parts.add(translate.apply("CTRL"));
+    if ((this.modifierMask & SWT.SHIFT) != 0) parts.add(translate.apply("SHIFT"));
+    if ((this.modifierMask & SWT.COMMAND) != 0) parts.add(translate.apply("COMMAND"));
     parts.add(displayKey(this.keyCode,translate));
     return String.join("+",parts);
   }

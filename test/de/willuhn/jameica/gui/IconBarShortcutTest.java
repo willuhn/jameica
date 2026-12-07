@@ -91,6 +91,19 @@ public class IconBarShortcutTest
       Assert.assertTrue(shortcut.getLabel().endsWith(expectedKey));
     }
 
+    IconBarShortcut ctrl = IconBarShortcut.parse("CTRL+L");
+    Assert.assertEquals("CTRL+L",ctrl.toString());
+    Assert.assertEquals("CTRL+L",ctrl.getLabel(key -> key));
+    de.willuhn.util.I18N english = new de.willuhn.util.I18N("lang/system_messages",java.util.Locale.ENGLISH,IconBarShortcutTest.class.getClassLoader());
+    Assert.assertEquals("Strg+L",ctrl.getLabel());
+    Assert.assertEquals("Ctrl+L",ctrl.getLabel(key -> english.tr(key)));
+
+    IconBarShortcut allModifiers = IconBarShortcut.parse("ALT+CTRL+SHIFT+COMMAND+A");
+    Assert.assertEquals("ALT+CTRL+SHIFT+COMMAND+A",allModifiers.toString());
+    Assert.assertEquals("ALT+CTRL+SHIFT+COMMAND+A",allModifiers.getLabel(key -> key));
+    Assert.assertEquals("Alt+Strg+Shift+Command+A",allModifiers.getLabel());
+    Assert.assertEquals("Alt+Ctrl+Shift+Command+A",allModifiers.getLabel(key -> english.tr(key)));
+
     Assert.assertEquals("Alt+Strg+Shift+A",
         new IconBarShortcut("ALT+CTRL+SHIFT","a").getLabel());
     Assert.assertEquals("Strg+Shift+!",
