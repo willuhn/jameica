@@ -39,7 +39,11 @@ import de.willuhn.jameica.gui.extension.Extension;
 import de.willuhn.jameica.gui.extension.ExtensionRegistry;
 import de.willuhn.jameica.gui.util.Color;
 import de.willuhn.jameica.gui.util.Font;
+import de.willuhn.jameica.messaging.Message;
 import de.willuhn.jameica.messaging.MessageBus;
+import de.willuhn.jameica.messaging.MessageConsumer;
+import de.willuhn.jameica.messaging.MessagingQueue;
+import de.willuhn.jameica.messaging.QueryMessage;
 import de.willuhn.jameica.messaging.StatusBarMessage;
 import de.willuhn.jameica.plugin.Manifest;
 import de.willuhn.jameica.services.SystrayService;
@@ -60,6 +64,17 @@ public class Navigation implements Part
    */
   private final static String KEY_NAVIGATION = "jameica.item.navigation";
 
+  /**
+   * Der Key, unter dem sich im TreeItem der Klassenname der View befindet,
+   * die beim letzten Klick auf das Element geoeffnet wurde.
+   */
+  private final static String KEY_VIEW = "jameica.item.view";
+
+  /**
+   * Queue, an die GUI#startView vor dem Bind einer View eine Nachricht sendet.
+   */
+  private final static String QUEUE_BIND = "jameica.gui.view.bind";
+
   private Listener action       = new MyActionListener();
   private DisposeListener dsl   = new MyDisposeListener();
   private Listener start        = new MyStartListener();
@@ -67,6 +82,10 @@ public class Navigation implements Part
   private Tree mainTree					= null;
   private NavigationItem contextItem = null;
   private TreeItem contextTreeItem = null;
+
+  // Das TreeItem, dessen Action gerade ausgefuehrt wird. Nur waehrend
+  // Action#handleAction gesetzt, um die geoeffnete View zuordnen zu koennen.
+  private TreeItem pending = null;
   
 	// TreeItem, unterhalb dessen die Plugins eingehaengt werden. 
   private TreeItem pluginTree		= null;
@@ -133,6 +152,15 @@ public class Navigation implements Part
       }
     });
     createContextMenu();
+
+    // Wir lauschen auf alle geoeffneten Views, um die Selektion in der
+    // Navigation zu aktualisieren - auch wenn die View nicht ueber die
+    // Navigation geoeffnet wurde (z.Bsp. per "Zurueck").
+    final MessageConsumer viewConsumer = new ViewBindConsumer();
+    final MessagingQueue queue = Application.getMessagingFactory().getMessagingQueue(QUEUE_BIND);
+    queue.registerMessageConsumer(viewConsumer);
+    this.mainTree.addDisposeListener(e -> queue.unRegisterMessageConsumer(viewConsumer));
+
     
     // Globaler Listener, um der Navi mittels ALT+N den Fokus zu geben
     GUI.getDisplay().addFilter(SWT.KeyUp, new Listener() {
@@ -840,8 +868,16 @@ public class Navigation implements Part
       // Wir haben das Event behandelt - muss keiner weiter drauf reagieren
       if (event != null)
         event.doit = false;
-      
-      action.handleAction(event);
+
+      this.pending = this.itemLookup.get(item.getID());
+      try
+      {
+        action.handleAction(event);
+      }
+      finally
+      {
+        this.pending = null;
+      }
     }
     catch (ApplicationException e)
     {
@@ -948,6 +984,73 @@ public class Navigation implements Part
     }
   }
   
+  /**
+   * Selektiert in der Navigation das Element, ueber das die gerade geoeffnete
+   * View erreichbar ist. Die Zuordnung zwischen Navigationselement und View wird
+   * nicht konfiguriert sondern beim Klick auf das Element gelernt: Oeffnet dessen
+   * Action eine View, merken wir uns deren Klasse direkt am TreeItem.
+   */
+  private class ViewBindConsumer implements MessageConsumer
+  {
+    /**
+     * @see de.willuhn.jameica.messaging.MessageConsumer#getExpectedMessageTypes()
+     */
+    public Class[] getExpectedMessageTypes()
+    {
+      return new Class[]{QueryMessage.class};
+    }
+
+    /**
+     * @see de.willuhn.jameica.messaging.MessageConsumer#autoRegister()
+     */
+    public boolean autoRegister()
+    {
+      return false;
+    }
+
+    /**
+     * @see de.willuhn.jameica.messaging.MessageConsumer#handleMessage(de.willuhn.jameica.messaging.Message)
+     */
+    public void handleMessage(Message message) throws Exception
+    {
+      Object view = ((QueryMessage) message).getData();
+      if (!(view instanceof AbstractView) || mainTree == null || mainTree.isDisposed())
+        return;
+
+      String name = view.getClass().getName();
+
+      // 1. Die View wurde durch Klick auf ein Navigationselement geoeffnet.
+      // Wir merken uns die Zuordnung.
+      if (pending != null && !pending.isDisposed())
+      {
+        pending.setData(KEY_VIEW,name);
+        mainTree.setSelection(pending); // Falls per Navigation#select(String) ausgeloest
+        pending = null;                 // Folge-Views (Redirects) nicht falsch zuordnen
+        return;
+      }
+
+      // 2. Die View wurde anderweitig geoeffnet.
+      // Passt die aktuelle Selektion bereits, belassen wir es dabei. Das
+      // ist wichtig, wenn mehrere Elemente auf die selbe View fuehren.
+      TreeItem[] selection = mainTree.getSelection();
+      if (selection != null && selection.length == 1 && name.equals(selection[0].getData(KEY_VIEW)))
+        return;
+
+      for (TreeItem ti:itemLookup.values())
+      {
+        if (ti != null && !ti.isDisposed() && name.equals(ti.getData(KEY_VIEW)))
+        {
+          // Loest kein Event aus. Die Action wird also nicht erneut ausgefuehrt
+          mainTree.setSelection(ti);
+          return;
+        }
+      }
+
+      // Kein passendes Element gefunden (z.Bsp. bei Detail-Ansichten).
+      // Dann lassen wir die bisherige Selektion stehen.
+    }
+  }
+
   /**
    * Hilfsklasse, um den Aufklapp-Status vor dem Beenden von Jameica zu speichern.
    */
