@@ -283,9 +283,9 @@ public final class IconBarSettings
       return;
 
     List<IconBarEntry> defaults = new ArrayList<IconBarEntry>();
-    addShortcutDefaultsFromManifest(defaults,true);
     defaults.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.start","Start",null));
     defaults.add(new IconBarEntry(IconBarEntry.TYPE_NAVIGATION,"jameica.appointments","Termine",null));
+    addShortcutDefaultsFromManifest(defaults,true);
     setEntries(defaults);
     SETTINGS.setAttribute("shortcuts.defaults.created",true);
     SETTINGS.setAttribute(KEY_DEFAULT,true);

@@ -167,7 +167,7 @@ public class Menu
     if (!managed && shortcut != null)
       item.setAccelerator(shortcut.getModifierKeys() + shortcut.getNaturalKey());
     if (shortcut != null)
-      name += "\t" + (configuredShortcut != null ? configuredShortcut.getLabel() : SWTKeySupport.getKeyFormatterForPlatform().format(shortcut));
+      name += "\t" + (configuredShortcut != null ? configuredShortcut.getMenuLabel(SWT.getPlatform()) : SWTKeySupport.getKeyFormatterForPlatform().format(shortcut));
     ////////////////////////////////////////////////////////////////////////////
     
     item.setText(name);
@@ -368,7 +368,7 @@ public class Menu
         widget.setAccelerator(!managed && !capturing && !conflict && shortcut != null
             ? shortcut.getModifierKeys() + shortcut.getNaturalKey() : 0);
         if (shortcut != null && !conflict)
-          name += "\t" + (configured != null ? configured.getShortcut().getLabel() : SWTKeySupport.getKeyFormatterForPlatform().format(shortcut));
+          name += "\t" + (configured != null ? configured.getShortcut().getMenuLabel(SWT.getPlatform()) : SWTKeySupport.getKeyFormatterForPlatform().format(shortcut));
         widget.setText(name);
       }
       catch (RemoteException e)

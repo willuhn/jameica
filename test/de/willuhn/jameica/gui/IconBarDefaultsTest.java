@@ -85,6 +85,13 @@ public class IconBarDefaultsTest
       Field settingsField = IconBarSettings.class.getDeclaredField("SETTINGS");
       settingsField.setAccessible(true);
       de.willuhn.jameica.system.Settings stored = (de.willuhn.jameica.system.Settings) settingsField.get(null);
+      legacySettings.setShortcut(IconBarShortcut.parse("CTRL+E"));
+      IconBarSettings.setEntries(legacy);
+      Assert.assertEquals("CTRL+E",stored.getString("entry.0.shortcut",null));
+      stored.setAttribute("entry.0.shortcut","Ctrl+E");
+      Assert.assertEquals(IconBarShortcut.parse("CTRL+E"),find(IconBarSettings.getEntries(),"jameica.menu.settings").getShortcut());
+      legacySettings.setShortcut(null);
+      IconBarSettings.setEntries(legacy);
       stored.setAttribute("shortcuts.defaults.created",false);
       List<IconBarEntry> migrated = IconBarSettings.getEntries();
       Assert.assertNull(find(migrated,"jameica.menu.settings").getShortcut());

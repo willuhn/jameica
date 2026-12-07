@@ -26,8 +26,7 @@ public final class IconBarShortcut
 
   public IconBarShortcut(String modifier, String key)
   {
-    if (!MODIFIERS.contains(modifier))
-      throw new IllegalArgumentException("Invalid shortcut modifier: " + modifier);
+    modifier = normalizeModifier(modifier);
 
     int parsedKey = parseKey(key);
     boolean functionKey = isFunctionKey(parsedKey) || isNavigationKey(parsedKey);
@@ -114,6 +113,26 @@ public final class IconBarShortcut
     if ((this.modifierMask & SWT.COMMAND) != 0) parts.add(translate.apply("COMMAND"));
     parts.add(displayKey(this.keyCode,translate));
     return String.join("+",parts);
+  }
+
+  String getMenuLabel(String platform)
+  {
+    if (!"gtk".equals(platform))
+      return getLabel();
+    return getLabel(key -> {
+      switch (key)
+      {
+        case "ALT": return "Alt";
+        case "CTRL": return "Ctrl";
+        case "SHIFT": return "Shift";
+        case "COMMAND": return "Command";
+        case "Shortcut-Taste Links": return "Left";
+        case "Shortcut-Taste Rechts": return "Right";
+        case "Shortcut-Taste Oben": return "Up";
+        case "Shortcut-Taste Unten": return "Down";
+        default: return key;
+      }
+    });
   }
 
   public boolean matches(Event event)
@@ -215,10 +234,18 @@ public final class IconBarShortcut
     return keyCode >= SWT.F1 && keyCode <= SWT.F12;
   }
 
-  private static int getModifierMask(String modifier)
+  private static String normalizeModifier(String modifier)
   {
+    if (modifier != null)
+      modifier = modifier.replace("Ctrl","CTRL");
     if (!MODIFIERS.contains(modifier))
       throw new IllegalArgumentException("Invalid shortcut modifier: " + modifier);
+    return modifier;
+  }
+
+  private static int getModifierMask(String modifier)
+  {
+    modifier = normalizeModifier(modifier);
     return (modifier.contains("ALT") ? SWT.ALT : 0)
         | (modifier.contains("CTRL") ? SWT.CTRL : 0)
         | (modifier.contains("SHIFT") ? SWT.SHIFT : 0)

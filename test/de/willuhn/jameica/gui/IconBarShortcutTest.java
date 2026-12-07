@@ -91,8 +91,13 @@ public class IconBarShortcutTest
       Assert.assertTrue(shortcut.getLabel().endsWith(expectedKey));
     }
 
-    IconBarShortcut ctrl = IconBarShortcut.parse("CTRL+L");
+    IconBarShortcut ctrl = IconBarShortcut.parse("Ctrl+L");
     Assert.assertEquals("CTRL+L",ctrl.toString());
+    Assert.assertEquals(ctrl,IconBarShortcut.parse("Ctrl+L"));
+    Assert.assertEquals("CTRL+L",IconBarShortcut.parse("Ctrl+L").toString());
+    Assert.assertEquals("Ctrl+L",ctrl.getMenuLabel("gtk"));
+    Assert.assertEquals("Strg+L",ctrl.getMenuLabel("win32"));
+    Assert.assertEquals("Alt+Left",IconBarShortcut.parse("ALT+ARROW_LEFT").getMenuLabel("gtk"));
     Assert.assertEquals("CTRL+L",ctrl.getLabel(key -> key));
     de.willuhn.util.I18N english = new de.willuhn.util.I18N("lang/system_messages",java.util.Locale.ENGLISH,IconBarShortcutTest.class.getClassLoader());
     Assert.assertEquals("Strg+L",ctrl.getLabel());
@@ -115,8 +120,8 @@ public class IconBarShortcutTest
   @Test
   public void invalidCombinations()
   {
-    for (String value:Arrays.asList("A","0","SHIFT+A","CTRL+SHIFT+SPACE","CTRL+F13",
-        "F0","CTRL+","CTRL+BACKSPACE","ALT+F4","CTRL+CHAR-000A","CTRL+CHAR-0020"))
+    for (String value:Arrays.asList("A","0","SHIFT+A","CTRL+SHIFT+SPACE","Ctrl+F13",
+        "F0","Ctrl+","Ctrl+BACKSPACE","ALT+F4","Ctrl+CHAR-000A","Ctrl+CHAR-0020"))
     {
       try
       {
