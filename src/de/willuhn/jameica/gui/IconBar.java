@@ -26,6 +26,7 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
 
@@ -39,6 +40,7 @@ import de.willuhn.jameica.bookmark.BookmarkService;
 import de.willuhn.jameica.gui.dialogs.AbstractDialog;
 import de.willuhn.jameica.gui.dialogs.SearchableListDialog;
 import de.willuhn.jameica.gui.internal.action.BookmarkOpen;
+import de.willuhn.jameica.gui.input.ShortcutInput;
 import de.willuhn.jameica.gui.util.SWTUtil;
 import de.willuhn.jameica.messaging.Message;
 import de.willuhn.jameica.messaging.MessageConsumer;
@@ -61,6 +63,16 @@ public class IconBar implements Part
   private List<Image> images = new ArrayList<Image>();
   private IconBarEntry contextEntry = null;
   private MessageConsumer bookmarkDeletedConsumer = null;
+  private List<IconBarEntry> shortcutEntries = new ArrayList<IconBarEntry>();
+  private final Listener shortcutListener = event -> handleShortcut(event);
+  private final java.util.Set<Integer> consumedKeys = new java.util.HashSet<Integer>();
+  private final Listener shortcutReleaseListener = event -> {
+    if (this.consumedKeys.remove(Integer.valueOf(event.keyCode)) || ShortcutInput.captureKeyUp(event))
+    {
+      event.doit = false;
+      event.type = SWT.None;
+    }
+  };
 
   /**
    * @see de.willuhn.jameica.gui.Part#paint(org.eclipse.swt.widgets.Composite)
@@ -72,10 +84,16 @@ public class IconBar implements Part
     this.container.setLayout(de.willuhn.jameica.gui.util.SWTUtil.createGrid(1,true));
     this.container.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
     registerBookmarkDeletedConsumer();
+    this.container.getDisplay().addFilter(SWT.KeyDown,this.shortcutListener);
+    this.container.getDisplay().addFilter(SWT.KeyUp,this.shortcutReleaseListener);
     this.container.addDisposeListener(new DisposeListener()
     {
       public void widgetDisposed(DisposeEvent e)
       {
+        e.display.removeFilter(SWT.KeyDown,shortcutListener);
+        e.display.removeFilter(SWT.KeyUp,shortcutReleaseListener);
+        consumedKeys.clear();
+        shortcutEntries.clear();
         unregisterBookmarkDeletedConsumer();
       }
     });
@@ -91,6 +109,9 @@ public class IconBar implements Part
       return;
 
     disposeToolBar();
+    this.shortcutEntries = IconBarSettings.getEntries();
+    if (GUI.getMenu() != null)
+      GUI.getMenu().refreshShortcuts();
 
     GridData data = (GridData) this.container.getLayoutData();
     if (!IconBarSettings.isVisible())
@@ -113,9 +134,10 @@ public class IconBar implements Part
     toolBarData.heightHint = height;
     this.toolBar.setLayoutData(toolBarData);
 
-    List<IconBarEntry> entries = IconBarSettings.getEntries();
+    List<IconBarEntry> entries = this.shortcutEntries;
     for (IconBarEntry entry:entries)
-      add(entry);
+      if (entry.isVisible())
+        add(entry);
 
     this.toolBar.addDisposeListener(new DisposeListener()
     {
@@ -212,6 +234,7 @@ public class IconBar implements Part
       if (GUI.getMenu() != null)
         items.addAll(GUI.getMenu().getActionItems());
       items.addAll(getBookmarkItems());
+      items = IconBarSettings.filterAvailable(items);
 
       SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
       dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
@@ -305,7 +328,7 @@ public class IconBar implements Part
 
       ToolItem toolItem = new ToolItem(this.toolBar,SWT.PUSH);
       toolItem.setData("entry",entry);
-      toolItem.setToolTipText(name);
+      toolItem.setToolTipText(name + (entry.getShortcut() != null ? " (" + entry.getShortcut().getLabel() + ")" : ""));
       toolItem.setEnabled(item.isEnabled());
 
       Image image = getImage(entry,item);
@@ -333,6 +356,87 @@ public class IconBar implements Part
   {
     ToolItem toolItem = new ToolItem(this.toolBar,SWT.SEPARATOR);
     toolItem.setWidth(IconBarSettings.getIconSize() + 8);
+  }
+
+  private boolean isModalContext(org.eclipse.swt.widgets.Display display)
+  {
+    org.eclipse.swt.widgets.Shell active = display.getActiveShell();
+    while (active != null && active != this.container.getShell())
+    {
+      if ((active.getStyle() & (SWT.PRIMARY_MODAL | SWT.APPLICATION_MODAL | SWT.SYSTEM_MODAL)) != 0)
+        return true;
+      active = active.getParent() instanceof org.eclipse.swt.widgets.Shell
+          ? (org.eclipse.swt.widgets.Shell) active.getParent() : null;
+    }
+    return false;
+  }
+
+  private void handleShortcut(Event event)
+  {
+    if (ShortcutInput.isCapturingShortcut(event.display))
+    {
+      if (ShortcutInput.acceptsKeyDown(event))
+      {
+        event.doit = false;
+        event.type = SWT.None;
+      }
+      return;
+    }
+
+    if (isModalContext(event.display))
+      return;
+
+    for (IconBarEntry entry:this.shortcutEntries)
+    {
+      if (entry.getShortcut() == null || !entry.getShortcut().matches(event))
+        continue;
+      try
+      {
+        Item item = resolve(entry);
+        if (item == null || !item.isEnabled())
+          continue;
+        Action action = item.getAction();
+        if (action == null)
+          continue;
+
+        Event selection = new Event();
+        selection.type = SWT.Selection;
+        selection.display = event.display;
+        selection.widget = this.container;
+        selection.keyCode = event.keyCode;
+        selection.stateMask = event.stateMask;
+        this.consumedKeys.add(Integer.valueOf(event.keyCode));
+        event.doit = false;
+        event.type = SWT.None;
+        this.container.getDisplay().asyncExec(() -> {
+          if (this.container.isDisposed() || isModalContext(event.display))
+            return;
+          try
+          {
+            Item current = resolve(entry);
+            if (current != null && current.isEnabled())
+            {
+              Action currentAction = current.getAction();
+              if (currentAction != null)
+                execute(currentAction,selection);
+            }
+          }
+          catch (RemoteException e)
+          {
+            Logger.error("unable to resolve icon bar shortcut",e);
+            Application.getMessagingFactory().sendMessage(new StatusBarMessage(
+                Application.getI18n().tr("Fehler beim Ausführen des Menu-Eintrages"),StatusBarMessage.TYPE_ERROR));
+          }
+        });
+        return;
+      }
+      catch (RemoteException e)
+      {
+        Logger.error("unable to resolve icon bar shortcut",e);
+        Application.getMessagingFactory().sendMessage(new StatusBarMessage(
+            Application.getI18n().tr("Fehler beim Ausführen des Menu-Eintrages"),StatusBarMessage.TYPE_ERROR));
+      }
+    }
   }
 
   /**

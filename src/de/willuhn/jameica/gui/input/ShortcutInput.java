@@ -32,6 +32,10 @@ import de.willuhn.logging.Logger;
  */
 public class ShortcutInput extends TextInput
 {
+  private static final String DATAKEY_SHORTCUT_CAPTURE = ShortcutInput.class.getName() + ".capture";
+  private static final String DATAKEY_ACCEPTS = ShortcutInput.class.getName() + ".accepts";
+  private static final String DATAKEY_LISTENER = ShortcutInput.class.getName() + ".listener";
+
   private Listener listener = new MyListener();
   private KeyStroke value = null;
   
@@ -56,6 +60,117 @@ public class ShortcutInput extends TextInput
     this.setName(Application.getI18n().tr("Tastenkürzel"));
   }
 
+  protected boolean allowShortcutWithoutModifier()
+  {
+    return false;
+  }
+
+  protected void onShortcutChanged()
+  {
+  }
+
+  protected String formatKeyStroke(KeyStroke keyStroke)
+  {
+    try
+    {
+      return de.willuhn.jameica.gui.IconBarShortcut.fromKeyStroke(keyStroke).getLabel();
+    }
+    catch (IllegalArgumentException e)
+    {
+      // Other uses of ShortcutInput may accept keys not supported by the icon bar.
+    }
+    String formatted = keyStroke.format();
+    int keyCode = keyStroke.getNaturalKey();
+    if (!Character.isValidCodePoint(keyCode) || Character.isISOControl(keyCode))
+      return formatted;
+
+    String prefix = keyStroke.getModifierKeys() == SWT.NONE ? ""
+        : formatted.substring(0,formatted.lastIndexOf('+') + 1);
+    if (Character.isLetter(keyCode))
+      return prefix + new String(Character.toChars(keyCode)).toUpperCase(java.util.Locale.ROOT);
+    if (keyCode == '+')
+    {
+      if (keyStroke.getModifierKeys() != SWT.NONE && formatted.endsWith("+"))
+        prefix = formatted.substring(0,formatted.length() - 1);
+      return prefix + "'+'";
+    }
+    if (!Character.isWhitespace(keyCode) && !Character.isSpaceChar(keyCode))
+      return prefix + new String(Character.toChars(keyCode));
+    return formatted;
+  }
+
+  public static boolean isCapturingShortcut(Display display)
+  {
+    if (display == null || display.isDisposed())
+      return false;
+    org.eclipse.swt.widgets.Control focus = display.getFocusControl();
+    return focus != null && !focus.isDisposed()
+        && Boolean.TRUE.equals(focus.getData(DATAKEY_SHORTCUT_CAPTURE));
+  }
+
+  public static boolean acceptsKeyDown(Event event)
+  {
+    org.eclipse.swt.widgets.Control focus = event.display.getFocusControl();
+    if (focus == null || focus.isDisposed())
+      return false;
+    Object accepts = focus.getData(DATAKEY_ACCEPTS);
+    if (accepts instanceof java.util.function.Predicate<?>)
+    {
+      @SuppressWarnings("unchecked")
+      java.util.function.Predicate<Event> predicate = (java.util.function.Predicate<Event>) accepts;
+      return predicate.test(event);
+    }
+    int modifiers = event.stateMask & SWT.MODIFIER_MASK;
+    if (event.keyCode == SWT.TAB && (modifiers == SWT.NONE || modifiers == SWT.SHIFT))
+      return false;
+    if (modifiers == SWT.NONE && (event.keyCode == SWT.CR || event.keyCode == SWT.ESC))
+      return false;
+    if ((event.stateMask & SWT.MODIFIER_MASK) == SWT.ALT && event.keyCode == SWT.F4)
+      return false;
+    return true;
+  }
+
+  public static boolean captureKeyUp(Event event)
+  {
+    if (!isCapturingShortcut(event.display) || !acceptsKeyDown(event))
+      return false;
+    org.eclipse.swt.widgets.Control focus = event.display.getFocusControl();
+    Object listener = focus.getData(DATAKEY_LISTENER);
+    if (!(listener instanceof Listener))
+      return false;
+    ((Listener) listener).handleEvent(event);
+    return true;
+  }
+
+  private static void refreshMenu()
+  {
+    if (GUI.getMenu() != null)
+      GUI.getMenu().refreshShortcuts();
+  }
+  /**
+   * Erlaubt die Shortcut-Eingabe auch auf einem anderen Control.
+   * @param control das Control, auf dem die Eingabe erfolgen soll.
+   * @param accepts entscheidet, welche Tastendruecke abgefangen werden.
+   */
+  public void captureOn(org.eclipse.swt.widgets.Control control, java.util.function.Predicate<Event> accepts)
+  {
+    control.setData(DATAKEY_SHORTCUT_CAPTURE,Boolean.TRUE);
+    control.setData(DATAKEY_ACCEPTS,accepts);
+    control.setData(DATAKEY_LISTENER,listener);
+    control.addListener(SWT.FocusIn,event -> refreshMenu());
+    control.addListener(SWT.FocusOut,event -> control.getDisplay().asyncExec(() -> refreshMenu()));
+    control.addListener(SWT.KeyDown,event -> {
+      if (accepts.test(event))
+        event.doit = false;
+    });
+    control.addListener(SWT.KeyUp,event -> {
+      if (accepts.test(event))
+      {
+        event.doit = false;
+        listener.handleEvent(event);
+      }
+    });
+  }
   /**
    * @see de.willuhn.jameica.gui.input.TextInput#getValue()
    * Liefert ein Objekt vom Typ {@link KeyStroke}.
@@ -76,7 +191,7 @@ public class ShortcutInput extends TextInput
     if (value instanceof KeyStroke)
     {
       this.value = (KeyStroke) value;
-      super.setValue(this.value.format());
+      super.setValue(formatKeyStroke(this.value));
       return;
     }
 
@@ -93,7 +208,7 @@ public class ShortcutInput extends TextInput
 
     // String enthaelt Shortcut
     this.value = SWTUtil.getKeyStroke(s);
-    super.setValue(this.value != null ? this.value.format() : null);
+    super.setValue(this.value != null ? formatKeyStroke(this.value) : null);
   }
 
   /**
@@ -108,17 +223,21 @@ public class ShortcutInput extends TextInput
     final Text text = super.getTextWidget();
 
     final Display display = GUI.getDisplay();
+    text.setData(DATAKEY_SHORTCUT_CAPTURE,Boolean.TRUE);
+    text.setData(DATAKEY_LISTENER,listener);
     
     // Wir haengen einen Display-Filter an, der nur dann aktiv ist, wenn das Widget den Fokus hat
     text.addFocusListener(new FocusListener() {
       public void focusLost(FocusEvent e)
       {
         display.removeFilter(SWT.KeyUp,listener);
+        display.asyncExec(() -> refreshMenu());
       }
       
       public void focusGained(FocusEvent e)
       {
         display.addFilter(SWT.KeyUp,listener);
+        refreshMenu();
       }
     });
     
@@ -142,7 +261,7 @@ public class ShortcutInput extends TextInput
      */
     public void handleEvent(Event event)
     {
-      if (text == null || text.isDisposed())
+      if (text == null || text.isDisposed() || !acceptsKeyDown(event))
         return;
       
       // Wenn der Keycode ebenfalls ein Modifier-Key ist, ignorieren wir es.
@@ -150,13 +269,15 @@ public class ShortcutInput extends TextInput
       // kommt u.U. noch ein "CTRL+CTRL" als vermeintliches Tastenkuerzel hinterher.
       
       int i = event.keyCode;
-      if ((i & SWT.ALT) != 0 || (i & SWT.CTRL) != 0 || (i & SWT.SHIFT) != 0)
+      if (i == SWT.ALT || i == SWT.CTRL || i == SWT.SHIFT || i == SWT.COMMAND)
         return;
       
       // Ohne Modifier-Key erlauben nicht
-      if (event.stateMask == SWT.NONE)
+      if (event.stateMask == SWT.NONE
+          && (!allowShortcutWithoutModifier() || event.keyCode == SWT.BS || event.keyCode == SWT.DEL))
       {
         setValue(null);
+        onShortcutChanged();
         return;
       }
       
@@ -164,7 +285,10 @@ public class ShortcutInput extends TextInput
       {
         KeyStroke ks = KeyStroke.getInstance(event.stateMask,event.keyCode);
         if (ks.isComplete())
+        {
           setValue(ks);
+          onShortcutChanged();
+        }
       }
       catch (Exception e)
       {
@@ -174,3 +298,4 @@ public class ShortcutInput extends TextInput
   }
 
 }
+

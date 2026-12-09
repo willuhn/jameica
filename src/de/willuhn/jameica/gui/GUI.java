@@ -240,6 +240,8 @@ public class GUI implements ApplicationController
       try
       {
         np.paint(left);
+        if (menu != null)
+          menu.refreshShortcuts();
       }
       catch (Exception e)
       {
@@ -336,6 +338,9 @@ public class GUI implements ApplicationController
       }
       //
       ////////////////////////////////////////////////////////////////////////
+
+      if (menu != null)
+        menu.initializePluginShortcuts();
 
       navi.filter.finishInitialLoading();
 

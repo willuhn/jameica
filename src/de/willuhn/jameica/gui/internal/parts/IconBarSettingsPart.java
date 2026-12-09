@@ -20,9 +20,13 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 import org.apache.commons.lang.StringUtils;
+import org.eclipse.jface.bindings.keys.KeyStroke;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.TableItem;
 
@@ -31,19 +35,25 @@ import de.willuhn.jameica.gui.Action;
 import de.willuhn.jameica.gui.GUI;
 import de.willuhn.jameica.gui.IconBarEntry;
 import de.willuhn.jameica.gui.IconBarSettings;
+import de.willuhn.jameica.gui.IconBarShortcut;
 import de.willuhn.jameica.gui.Part;
 import de.willuhn.jameica.gui.dialogs.AbstractDialog;
 import de.willuhn.jameica.gui.dialogs.SearchableListDialog;
 import de.willuhn.jameica.gui.formatter.TableFormatter;
 import de.willuhn.jameica.gui.input.CheckboxInput;
 import de.willuhn.jameica.gui.input.SelectInput;
+import de.willuhn.jameica.gui.input.ShortcutInput;
 import de.willuhn.jameica.gui.parts.Button;
 import de.willuhn.jameica.gui.parts.ButtonArea;
 import de.willuhn.jameica.gui.parts.TablePart;
+import de.willuhn.jameica.gui.parts.table.Feature;
+import de.willuhn.jameica.gui.parts.table.FeatureClipboard;
+import de.willuhn.jameica.gui.parts.table.FeatureSelectAll;
 import de.willuhn.jameica.gui.parts.table.FeatureSummary;
 import de.willuhn.jameica.gui.util.Container;
 import de.willuhn.jameica.gui.util.SWTUtil;
 import de.willuhn.jameica.gui.util.SimpleContainer;
+import de.willuhn.jameica.messaging.StatusBarMessage;
 import de.willuhn.jameica.plugin.Manifest;
 import de.willuhn.jameica.system.Application;
 import de.willuhn.jameica.system.OperationCanceledException;
@@ -65,8 +75,12 @@ public class IconBarSettingsPart implements Part
   private Button down;
   private Button icon;
   private Button resetIcon;
+  private Button clearShortcut;
+  private Button toggleEntryVisibility;
   private List<Image> tableImages = new ArrayList<Image>();
   private boolean entriesChanged = false;
+  private ShortcutInput shortcut;
+  private boolean updatingShortcut = false;
 
   /**
    * @see de.willuhn.jameica.gui.Part#paint(org.eclipse.swt.widgets.Composite)
@@ -77,12 +91,19 @@ public class IconBarSettingsPart implements Part
     container.addInput(this.getVisible());
     container.addInput(this.getSize());
     container.addPart(getTable());
+    container.addInput(getShortcutInput());
+    Composite shortcutContainer = getShortcutInput().getControl().getParent();
+    ((GridLayout) shortcutContainer.getLayout()).makeColumnsEqualWidth = false;
+    ((GridData) getShortcutInput().getControl().getLayoutData()).horizontalSpan = 1;
+    getClearShortcutButton().paint(shortcutContainer);
+    updateButtons();
     
     parent.addDisposeListener(event -> disposeTableImages());
 
     ButtonArea buttons = new ButtonArea();
     buttons.addButton(getAddButton());
     buttons.addButton(getRemoveButton());
+    buttons.addButton(getToggleEntryVisibilityButton());
     buttons.addButton(getSpaceButton());
     buttons.addButton(getUpButton());
     buttons.addButton(getDownButton());
@@ -95,7 +116,14 @@ public class IconBarSettingsPart implements Part
   /**
    * Speichert die Einstellungen.
    */
-  public void apply()
+  public boolean hasChanged()
+  {
+    return this.entriesChanged
+        || ((Boolean) getVisible().getValue()).booleanValue() != IconBarSettings.isVisible()
+        || !IconBarSettings.getSize().equals(getSize().getValue());
+  }
+
+  public boolean apply()
   {
     try
     {
@@ -105,10 +133,13 @@ public class IconBarSettingsPart implements Part
         IconBarSettings.setEntries(getTable().getItems(false));
       if (GUI.getIconBar() != null)
         GUI.getIconBar().redraw();
+      this.entriesChanged = false;
+      return true;
     }
     catch (Exception e)
     {
       Logger.error("unable to save icon bar settings",e);
+      return false;
     }
   }
 
@@ -167,11 +198,25 @@ public class IconBarSettingsPart implements Part
     this.table.addColumn(Application.getI18n().tr("Quelle"),"source");
     this.table.addColumn(Application.getI18n().tr("Icon"),"icon");
     this.table.addColumn(Application.getI18n().tr("Ziel"),"itemId");
+    this.table.addColumn(Application.getI18n().tr("Shortcut"),"shortcut");
+    this.table.addColumn(Application.getI18n().tr("Sichtbar"),"visible");
     this.table.setFormatter(new EntryFormatter());
     this.table.setMulti(false);
     this.table.setRememberOrder(false);
     this.table.setSortable(false);
     this.table.removeFeature(FeatureSummary.class);
+    this.table.removeFeature(FeatureClipboard.class);
+    this.table.removeFeature(FeatureSelectAll.class);
+    this.table.addFeature(new Feature() {
+      public boolean onEvent(Feature.Event event)
+      {
+        return event == Feature.Event.PAINT;
+      }
+      public void handleEvent(Feature.Event event, Feature.Context context)
+      {
+        getShortcutInput().captureOn(context.control,IconBarSettingsPart.this::isTableShortcut);
+      }
+    });
     this.table.addSelectionListener(event -> updateButtons());
     return this.table;
   }
@@ -187,6 +232,11 @@ public class IconBarSettingsPart implements Part
     boolean hasCustomIcon = selected && !spacer && StringUtils.trimToNull(entry.getIcon()) != null;
     if (this.remove != null)
       this.remove.setEnabled(selected);
+    if (this.toggleEntryVisibility != null)
+    {
+      this.toggleEntryVisibility.setEnabled(selected);
+      this.toggleEntryVisibility.setText(Application.getI18n().tr(selected && entry.isVisible() ? "Eintrag ausblenden" : "Eintrag einblenden"));
+    }
     if (this.up != null)
       this.up.setEnabled(selected);
     if (this.down != null)
@@ -195,6 +245,141 @@ public class IconBarSettingsPart implements Part
       this.icon.setEnabled(selected && !spacer);
     if (this.resetIcon != null)
       this.resetIcon.setEnabled(hasCustomIcon);
+    if (this.clearShortcut != null)
+      this.clearShortcut.setEnabled(selected && !spacer && entry.getShortcut() != null);
+    if (!this.updatingShortcut && this.shortcut != null)
+    {
+      this.updatingShortcut = true;
+      try
+      {
+        IconBarShortcut shortcut = selected ? entry.getShortcut() : null;
+        this.shortcut.setValue(shortcut != null ? shortcut.getKeyStroke() : null);
+        this.shortcut.setEnabled(selected && !spacer);
+      }
+      finally
+      {
+        this.updatingShortcut = false;
+      }
+    }
+  }
+
+  private ShortcutInput getShortcutInput()
+  {
+    if (this.shortcut != null)
+      return this.shortcut;
+    this.shortcut = new ShortcutInput((String) null) {
+      protected boolean allowShortcutWithoutModifier()
+      {
+        return true;
+      }
+      protected void onShortcutChanged()
+      {
+        saveShortcut();
+      }
+    };
+    this.shortcut.setName(Application.getI18n().tr("Shortcut"));
+    return this.shortcut;
+  }
+
+  private Button getClearShortcutButton()
+  {
+    if (this.clearShortcut != null)
+      return this.clearShortcut;
+    this.clearShortcut = new Button(Application.getI18n().tr("Shortcut löschen"),context -> {
+      getShortcutInput().setValue(null);
+      saveShortcut();
+    },null,false,"list-remove.png");
+    this.clearShortcut.setEnabled(false);
+    return this.clearShortcut;
+  }
+  private boolean isTableShortcut(org.eclipse.swt.widgets.Event event)
+  {
+    IconBarEntry entry = (IconBarEntry) getTable().getSelection();
+    return entry != null && !IconBarEntry.TYPE_SPACER.equals(entry.getType()) && isTableShortcutKey(event);
+  }
+
+  static boolean isTableShortcutKey(org.eclipse.swt.widgets.Event event)
+  {
+    if (event.keyCode == SWT.CTRL || event.keyCode == SWT.ALT || event.keyCode == SWT.SHIFT || event.keyCode == SWT.COMMAND)
+      return false;
+    if (event.stateMask == SWT.NONE && (event.keyCode == SWT.BS || event.keyCode == SWT.DEL))
+      return true;
+    try
+    {
+      IconBarShortcut.fromKeyStroke(KeyStroke.getInstance(event.stateMask,event.keyCode));
+      return true;
+    }
+    catch (IllegalArgumentException e)
+    {
+      return false;
+    }
+  }
+  private void saveShortcut()
+  {
+    if (this.updatingShortcut || this.shortcut == null)
+      return;
+    IconBarEntry entry = (IconBarEntry) getTable().getSelection();
+    if (entry == null || IconBarEntry.TYPE_SPACER.equals(entry.getType()))
+      return;
+    KeyStroke keyStroke = (KeyStroke) this.shortcut.getValue();
+    IconBarShortcut shortcut;
+    try
+    {
+      shortcut = IconBarShortcut.fromKeyStroke(keyStroke);
+    }
+    catch (IllegalArgumentException e)
+    {
+      showShortcutError("Dieser Shortcut wird nicht unterstützt.");
+      updateButtons();
+      return;
+    }
+
+    if (shortcut != null)
+    {
+      try
+      {
+        for (Object item:getTable().getItems(false))
+        {
+          IconBarEntry other = (IconBarEntry) item;
+          if (other != entry && shortcut.equals(other.getShortcut()))
+          {
+            showShortcutError("Dieser Shortcut ist bereits einem anderen Symbolleisten-Eintrag zugewiesen.");
+            updateButtons();
+            return;
+          }
+        }
+      }
+      catch (RemoteException e)
+      {
+        Logger.error("unable to check icon bar shortcut conflicts",e);
+        showShortcutError("Shortcuts konnten nicht auf Kollisionen geprüft werden.");
+        updateButtons();
+        return;
+      }
+    }
+
+    entry.setShortcut(shortcut);
+    this.entriesChanged = true;
+    this.updatingShortcut = true;
+    try
+    {
+      getTable().updateItem(entry,entry);
+    }
+    catch (RemoteException e)
+    {
+      Logger.error("unable to update icon bar shortcut",e);
+    }
+    finally
+    {
+      this.updatingShortcut = false;
+    }
+    updateButtons();
+  }
+
+  private void showShortcutError(String message)
+  {
+    Application.getMessagingFactory().sendMessage(new StatusBarMessage(
+        Application.getI18n().tr(message),StatusBarMessage.TYPE_ERROR));
   }
 
   /**
@@ -251,6 +436,30 @@ public class IconBarSettingsPart implements Part
     return this.space;
   }
 
+  private Button getToggleEntryVisibilityButton()
+  {
+    if (this.toggleEntryVisibility != null)
+      return this.toggleEntryVisibility;
+    this.toggleEntryVisibility = new Button(Application.getI18n().tr("Eintrag ausblenden"),context -> {
+      IconBarEntry entry = (IconBarEntry) getTable().getSelection();
+      if (entry == null)
+        return;
+      entry.setVisible(!entry.isVisible());
+      this.entriesChanged = true;
+      try
+      {
+        getTable().updateItem(entry,entry);
+      }
+      catch (RemoteException e)
+      {
+        Logger.error("unable to update icon bar entry visibility",e);
+        throw new ApplicationException(Application.getI18n().tr("Sichtbarkeit konnte nicht aktualisiert werden."));
+      }
+      updateButtons();
+    });
+    this.toggleEntryVisibility.setEnabled(false);
+    return this.toggleEntryVisibility;
+  }
   private Button getRemoveButton()
   {
     if (this.remove != null)
@@ -313,6 +522,7 @@ public class IconBarSettingsPart implements Part
         item.setText(1,Application.getI18n().tr("Abstand"));
         item.setText(2,"");
         item.setText(3,"");
+        item.setText(4,"");
         return;
       }
 
@@ -409,6 +619,7 @@ public class IconBarSettingsPart implements Part
         items.addAll(GUI.getNavigation().getActionItems());
         items.addAll(GUI.getMenu().getActionItems());
         items.addAll(de.willuhn.jameica.gui.IconBar.getBookmarkItems());
+        items = IconBarSettings.filterAvailable(items);
         SearchableListDialog dialog = new SearchableListDialog(items,AbstractDialog.POSITION_CENTER);
         dialog.setText(Application.getI18n().tr("Bitte wählen Sie das hinzuzufügende Element."));
         dialog.setTitle(Application.getI18n().tr("Eintrag w\u00e4hlen"));
@@ -420,12 +631,6 @@ public class IconBarSettingsPart implements Part
         if (entry == null)
           return;
 
-        for (Object current:getTable().getItems(false))
-        {
-          IconBarEntry e = (IconBarEntry) current;
-          if (e.getType().equals(entry.getType()) && e.getItemId().equals(entry.getItemId()))
-            return;
-        }
 
         getTable().addItem(entry);
         getTable().select(entry);

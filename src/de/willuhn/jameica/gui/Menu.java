@@ -51,6 +51,8 @@ public class Menu
   
   // Lookup von der ID eines Elements zum Menu-Item und dem Plugin
   private Map<String,MenuData> idLookup = new HashMap<>();
+  private final List<MenuItem> pluginShortcutItems = new ArrayList<MenuItem>();
+  private final java.util.Set<MenuItem> systemItems = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<MenuItem,Boolean>());
   
   /**
    * Erzeugt eine neue Instanz des Dropdown-Menus.
@@ -67,7 +69,9 @@ public class Menu
   		parent.setMenuBar(mainMenu);
 
 		// System-Menu laden
-		load(Application.getManifest().getMenu(),mainMenu,"Jameica");
+		MenuItem systemMenu = Application.getManifest().getMenu();
+    rememberSystemItems(systemMenu,this.systemItems);
+    load(systemMenu,mainMenu,"Jameica",IconBarSettings.getEntries());
   }
 
   /**
@@ -107,7 +111,7 @@ public class Menu
     if (Customizing.SETTINGS.getBoolean("application.menu.hideplugins",false))
       return;
 
-    load(menu,mainMenu,plugin);
+    load(menu,mainMenu,plugin,IconBarSettings.getEntries());
 	}
 
   /**
@@ -116,7 +120,7 @@ public class Menu
    * @param parentMenu
    * @throws Exception
    */
-  private void load(final MenuItem element, org.eclipse.swt.widgets.Menu parentMenu, String plugin) throws Exception
+  private void load(final MenuItem element, org.eclipse.swt.widgets.Menu parentMenu, String plugin, List<IconBarEntry> entries) throws Exception
   {
     if (element == null)
       return;
@@ -130,7 +134,7 @@ public class Menu
 		// Wenns keinen Namen hat, gibts nichts anzuzeigen und wir laden nur die Kinder,
 		if (name == null)
 		{
-			loadChildren(element,parentMenu,plugin);
+			loadChildren(element,parentMenu,plugin,entries);
 			return;
 		}
 
@@ -155,12 +159,15 @@ public class Menu
     
     ////////////////////////////////////////////////////////////////////////////
     // Shortcut vorhanden?
-    KeyStroke shortcut = SWTUtil.getKeyStroke(element.getShortcut());
-    if (shortcut != null)
-    {
+    IconBarEntry configured = getConfiguredEntry(entries,element.getID());
+    IconBarShortcut configuredShortcut = configured != null ? configured.getShortcut() : null;
+    boolean managed = configured != null || this.systemItems.contains(element);
+    KeyStroke shortcut = managed ? (configuredShortcut != null ? configuredShortcut.getKeyStroke() : null)
+        : SWTUtil.getKeyStroke(element.getShortcut());
+    if (!managed && shortcut != null)
       item.setAccelerator(shortcut.getModifierKeys() + shortcut.getNaturalKey());
-      name += "\t" + SWTKeySupport.getKeyFormatterForPlatform().format(shortcut);
-    }
+    if (shortcut != null)
+      name += "\t" + (configuredShortcut != null ? configuredShortcut.getMenuLabel(SWT.getPlatform()) : SWTKeySupport.getKeyFormatterForPlatform().format(shortcut));
     ////////////////////////////////////////////////////////////////////////////
     
     item.setText(name);
@@ -181,6 +188,9 @@ public class Menu
       }
       else
       {
+        if (!this.systemItems.contains(element) && org.apache.commons.lang.StringUtils.isNotBlank(element.getShortcut()))
+          this.pluginShortcutItems.add(element);
+
         item.addListener(SWT.Selection, new Listener()
         {
           public void handleEvent(Event event)
@@ -230,7 +240,7 @@ public class Menu
       // Wir laden die Kinder
       parentMenu = new org.eclipse.swt.widgets.Menu(parent,SWT.DROP_DOWN);
       item.setMenu(parentMenu);
-      loadChildren(element,parentMenu,plugin);
+      loadChildren(element,parentMenu,plugin,entries);
       ////////////////////////////////////////////////////////////////////////////
     }
     else
@@ -247,7 +257,7 @@ public class Menu
    * @param plugin das Plugin.
    * @throws Exception
    */
-  private void loadChildren(final MenuItem element, org.eclipse.swt.widgets.Menu menu, String plugin) throws Exception
+  private void loadChildren(final MenuItem element, org.eclipse.swt.widgets.Menu menu, String plugin, List<IconBarEntry> entries) throws Exception
 	{
 		// add elements
 		GenericIterator childs = element.getChildren();
@@ -255,7 +265,7 @@ public class Menu
 			return;
 		while (childs.hasNext())
 		{
-			load((MenuItem) childs.next(),menu,plugin);
+			load((MenuItem) childs.next(),menu,plugin,entries);
 		}
   }
 
@@ -286,6 +296,87 @@ public class Menu
     return result;
   }
 
+  void initializePluginShortcuts()
+  {
+    try
+    {
+      IconBarSettings.addPluginShortcutDefaults(this.pluginShortcutItems);
+    }
+    catch (RemoteException e)
+    {
+      Logger.error("unable to initialize plugin menu shortcuts",e);
+    }
+  }
+
+  static void rememberSystemItems(MenuItem item, java.util.Set<MenuItem> systemItems) throws RemoteException
+  {
+    if (item == null || !systemItems.add(item))
+      return;
+    GenericIterator children = item.getChildren();
+    if (children != null)
+      while (children.hasNext())
+        rememberSystemItems((MenuItem) children.next(),systemItems);
+  }
+
+  private IconBarEntry getConfiguredEntry(List<IconBarEntry> entries, String id)
+  {
+    for (IconBarEntry entry:entries)
+      if (IconBarEntry.TYPE_MENU.equals(entry.getType()) && entry.getItemId().equals(id))
+        return entry;
+    return null;
+  }
+
+
+  public void refreshShortcuts()
+  {
+    List<IconBarEntry> entries = IconBarSettings.getEntries();
+    boolean capturing = de.willuhn.jameica.gui.input.ShortcutInput.isCapturingShortcut(parent.getDisplay());
+    for (MenuData data:this.idLookup.values())
+    {
+      org.eclipse.swt.widgets.MenuItem widget = this.itemLookup.get(data.item);
+      if (widget == null || widget.isDisposed())
+        continue;
+      try
+      {
+        String name = data.item.getName();
+        if (name == null)
+          continue;
+        IconBarEntry configured = getConfiguredEntry(entries,data.item.getID());
+        KeyStroke shortcut = configured != null
+            ? (configured.getShortcut() != null ? configured.getShortcut().getKeyStroke() : null)
+            : (this.systemItems.contains(data.item) ? null : SWTUtil.getKeyStroke(data.item.getShortcut()));
+        boolean managed = configured != null || this.systemItems.contains(data.item);
+        boolean conflict = false;
+        if (!managed && shortcut != null)
+        {
+          try
+          {
+            IconBarShortcut candidate = IconBarShortcut.fromKeyStroke(shortcut);
+            for (IconBarEntry entry:entries)
+              if (candidate.equals(entry.getShortcut()))
+              {
+                Item target = IconBar.resolve(entry);
+                if (target != null && target.isEnabled() && target.getAction() != null)
+                  conflict = true;
+              }
+          }
+          catch (IllegalArgumentException e)
+          {
+            // Legacy menu shortcuts may use keys unavailable to the shortcut editor.
+          }
+        }
+        widget.setAccelerator(!managed && !capturing && !conflict && shortcut != null
+            ? shortcut.getModifierKeys() + shortcut.getNaturalKey() : 0);
+        if (shortcut != null && !conflict)
+          name += "\t" + (configured != null ? configured.getShortcut().getMenuLabel(SWT.getPlatform()) : SWTKeySupport.getKeyFormatterForPlatform().format(shortcut));
+        widget.setText(name);
+      }
+      catch (RemoteException e)
+      {
+        Logger.error("unable to update menu shortcut",e);
+      }
+    }
+  }
   /**
    * Aktualisiert einen Teil des Menus.
    * @param item das zu aktualisierende Element.
@@ -295,7 +386,10 @@ public class Menu
   {
     org.eclipse.swt.widgets.MenuItem mi = itemLookup.get(item);
     if (mi != null && !mi.isDisposed())
+    {
       mi.setEnabled(item.isEnabled());
+      refreshShortcuts();
+    }
   }
 
   /**
