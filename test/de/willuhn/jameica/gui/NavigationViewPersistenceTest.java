@@ -106,7 +106,7 @@ public class NavigationViewPersistenceTest
 
     secondTree.setSelection(unrelated);
     secondConsumer.handleMessage(new QueryMessage(new OtherView()));
-    assertSame(unrelated,secondTree.getSelection()[0]);
+    assertEquals(0,secondTree.getSelectionCount());
 
     start(second,secondItem);
     secondTree.dispose();
@@ -119,6 +119,45 @@ public class NavigationViewPersistenceTest
     assertEquals(0,thirdTree.getSelectionCount());
     thirdConsumer.handleMessage(new QueryMessage(new OtherView()));
     assertSame(thirdNode,thirdTree.getSelection()[0]);
+  }
+
+  @Test
+  public void openingAnUnmappedViewClearsTheSelection() throws Exception
+  {
+    Navigation navigation = new Navigation();
+    Tree tree = tree(navigation);
+    MessageConsumer consumer = consumer(navigation);
+    NavigationItem accounts = item("plugin.accounts",() -> bind(consumer,new AccountsView()));
+    TreeItem accountsNode = node(navigation,tree,accounts);
+    start(navigation,accounts);
+    assertSame(accountsNode,tree.getSelection()[0]);
+
+    consumer.handleMessage(new QueryMessage(new OtherView()));
+    assertEquals(0,tree.getSelectionCount());
+    consumer.handleMessage(new QueryMessage(new AccountsView()));
+    assertSame(accountsNode,tree.getSelection()[0]);
+  }
+
+  @Test
+  public void multipleMappingsSelectAMatchAndExplicitNavigationStillSelects() throws Exception
+  {
+    Navigation navigation = new Navigation();
+    Tree tree = tree(navigation);
+    MessageConsumer consumer = consumer(navigation);
+    NavigationItem first = item("plugin.first",() -> bind(consumer,new AccountsView()));
+    NavigationItem second = item("plugin.second",() -> bind(consumer,new AccountsView()));
+    TreeItem firstNode = node(navigation,tree,first);
+    TreeItem secondNode = node(navigation,tree,second);
+    start(navigation,first);
+    start(navigation,second);
+    assertSame(secondNode,tree.getSelection()[0]);
+
+    consumer.handleMessage(new QueryMessage(new AccountsView()));
+    assertEquals(1,tree.getSelectionCount());
+    assertTrue(tree.getSelection()[0] == firstNode || tree.getSelection()[0] == secondNode);
+
+    start(navigation,first);
+    assertSame(firstNode,tree.getSelection()[0]);
   }
 
   private Tree tree(Navigation navigation) throws Exception

@@ -1045,24 +1045,16 @@ public class Navigation implements Part
       }
 
       // 2. Die View wurde anderweitig geoeffnet.
-      // Passt die aktuelle Selektion bereits, belassen wir es dabei. Das
-      // ist wichtig, wenn mehrere Elemente auf die selbe View fuehren.
-      TreeItem[] selection = mainTree.getSelection();
-      if (selection != null && selection.length == 1 && name.equals(selection[0].getData(KEY_VIEW)))
-        return;
-
       for (TreeItem ti:itemLookup.values())
       {
         if (ti != null && !ti.isDisposed() && name.equals(ti.getData(KEY_VIEW)))
         {
-          // Loest kein Event aus. Die Action wird also nicht erneut ausgefuehrt
           mainTree.setSelection(ti);
           return;
         }
       }
 
-      // Kein passendes Element gefunden (z.Bsp. bei Detail-Ansichten).
-      // Dann lassen wir die bisherige Selektion stehen.
+      mainTree.deselectAll();
     }
   }
 
