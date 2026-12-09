@@ -706,8 +706,11 @@ public class Navigation implements Part
       treeItem.setForeground(Color.COMMENT.getSWTColor());
     }
 
-    this.itemLookup.put(item.getID(),treeItem);
-    this.filter.itemInitialized(item.getID());
+    String id = item.getID();
+    if (id != null)
+      treeItem.setData(KEY_VIEW,this.settings.getString("view." + id,null));
+    this.itemLookup.put(id,treeItem);
+    this.filter.itemInitialized(id);
   }
 
   /**
@@ -1025,6 +1028,17 @@ public class Navigation implements Part
       if (pending != null && !pending.isDisposed())
       {
         pending.setData(KEY_VIEW,name);
+        try
+        {
+          NavigationItem item = (NavigationItem) pending.getData(KEY_NAVIGATION);
+          String id = item != null ? item.getID() : null;
+          if (id != null)
+            settings.setAttribute("view." + id,name);
+        }
+        catch (RemoteException e)
+        {
+          Logger.error("unable to store navigation view association",e);
+        }
         mainTree.setSelection(pending); // Falls per Navigation#select(String) ausgeloest
         pending = null;                 // Folge-Views (Redirects) nicht falsch zuordnen
         return;
