@@ -188,7 +188,7 @@ public class Menu
       }
       else
       {
-        if (!this.systemItems.contains(element) && org.apache.commons.lang.StringUtils.isNotBlank(element.getShortcut()))
+        if (!this.systemItems.contains(element) && org.apache.commons.lang3.StringUtils.isNotBlank(element.getShortcut()))
           this.pluginShortcutItems.add(element);
 
         item.addListener(SWT.Selection, new Listener()

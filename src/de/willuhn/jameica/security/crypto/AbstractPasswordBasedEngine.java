@@ -20,7 +20,7 @@ import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
 import javax.crypto.CipherOutputStream;
 
-import org.apache.commons.lang.RandomStringUtils;
+import org.apache.commons.lang3.RandomStringUtils;
 
 import de.willuhn.io.IOUtil;
 import de.willuhn.jameica.security.Wallet;

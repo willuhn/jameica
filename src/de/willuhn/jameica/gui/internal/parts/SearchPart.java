@@ -13,7 +13,7 @@ package de.willuhn.jameica.gui.internal.parts;
 import java.rmi.RemoteException;
 import java.util.List;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jface.bindings.keys.KeyStroke;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;

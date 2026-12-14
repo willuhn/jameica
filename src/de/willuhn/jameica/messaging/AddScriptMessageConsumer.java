@@ -12,7 +12,7 @@ package de.willuhn.jameica.messaging;
 
 import java.io.File;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.jameica.services.ScriptingService;
 import de.willuhn.jameica.system.Application;

@@ -10,7 +10,7 @@
 
 package de.willuhn.jameica.messaging;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.jameica.system.Application;
 

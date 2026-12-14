@@ -12,7 +12,7 @@ package de.willuhn.jameica.gui;
 import java.rmi.RemoteException;
 import java.util.UUID;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.datasource.GenericObject;
 

@@ -13,7 +13,7 @@ package de.willuhn.jameica.gui.internal.controller;
 import java.io.File;
 import java.rmi.RemoteException;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.FileDialog;

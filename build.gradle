@@ -1,0 +1,617 @@
+/**********************************************************************
+ * Gradle-Build fuer Jameica
+ *
+ * Konfiguration:
+ *   gradle.properties          Java-Version, Versionen der mitgelieferten JREs
+ *   gradle.lockfile            Versionen der Bibliotheken in lib/ (aus Maven Central),
+ *                              aktualisieren siehe Abschnitt "Bibliotheken"
+ *   lib.local/                 Bibliotheken, die es nicht auf Maven Central gibt
+ *   build/                     Dateien fuer das Release (Start-Scripts, plists, ...)
+ *
+ * Die wichtigsten Tasks:
+ *
+ *   ./gradlew prepareLib  Stellt lib/ zusammen (Maven Central + lib.local).
+ *                         Noetig fuer den Start aus der IDE und den Build der Plugins.
+ *   ./gradlew lib         prepareLib + releases/jameica-lib.jar (fuer die Plugins)
+ *   ./gradlew all         Offizielles Release: zip, javadocZip, sign, lib
+ *   ./gradlew fast        Inoffizielles Release: zip, lib
+ *   ./gradlew nightly     Nightly-Build: zip, lib und Kopie nach releases/nightly
+ *   ./gradlew zip         Die Release-ZIPs aller Plattformen
+ *   ./gradlew javadocZip  Die Javadoc als ZIP
+ *   ./gradlew sign        SHA-256-Checksummen und GnuPG-Signaturen
+ *   ./gradlew clean       Loescht die Zwischenergebnisse (releases/gradle-build)
+ *
+ * JRE mitliefern: "-Pjre.embedd=true". Die JREs werden automatisch von
+ * Adoptium geladen, per SHA-256 geprueft und in .gradle/jre gecacht.
+ **********************************************************************/
+
+import groovy.xml.XmlSlurper
+
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.time.Duration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
+
+plugins {
+  id 'java'
+}
+
+// Der Ordner "build" enthaelt bei Jameica Quelldateien (Start-Scripts,
+// plists, XSDs, ...). Gradle darf ihn daher auf keinen Fall als
+// Ausgabeordner verwenden - "gradlew clean" wuerde ihn sonst loeschen.
+layout.buildDirectory = file('releases/gradle-build')
+
+
+////////////////////////////////////////////////////////////////////////
+// Konfiguration
+////////////////////////////////////////////////////////////////////////
+
+// Version aus plugin.xml
+def systemVersion = new XmlSlurper().parse(file('plugin.xml')).@version.text()
+version = systemVersion
+
+def n           = 'jameica'
+def encoding    = 'ISO-8859-1'
+def javaRelease = providers.gradleProperty('jameica.javaRelease').get()
+if (JavaVersion.current() < JavaVersion.toVersion(javaRelease))
+  throw new GradleException("Fuer den Build wird ein JDK ab Version ${javaRelease} benoetigt " +
+    "(aktuell: ${JavaVersion.current()}). Bitte JAVA_HOME entsprechend setzen.")
+def mainJarName = "${n}.jar"
+def releaseDir  = file("releases/${systemVersion}")
+def nightlyDir  = file('releases/nightly')
+def stageRoot   = layout.buildDirectory.dir('dist')
+def stageDir    = layout.buildDirectory.dir("dist/${n}")
+
+// JRE mitliefern? "-Pjre.embedd=true" (oder wie frueher "-Djre.embedd=true")
+def jreFlag  = findProperty('jre.embedd') ?: System.getProperty('jre.embedd')
+def jreEmbed = jreFlag != null && jreFlag.toString() != 'false'
+
+// GnuPG-Programm. Kann per "-Pgpg.executable=..." geaendert werden.
+def gpgExe = (findProperty('gpg.executable') ?: 'gpg').toString()
+
+// Die unterstuetzten Plattformen
+def platforms = [
+  linux64     : [type: 'linux', suffix: 'linux64',       swt: 'linux64', swtModule: 'gtk.linux.x86_64',       service: true],
+  linuxarm64  : [type: 'linux', suffix: 'linuxarm64',    swt: 'linux-arm64', swtModule: 'gtk.linux.aarch64',   service: false],
+  win64       : [type: 'win',   suffix: 'win64',         swt: 'win64', swtModule: 'win32.win32.x86_64',         jre: [os: 'windows', arch: 'x64',     ext: 'zip']],
+  winaarch64  : [type: 'win',   suffix: 'win-aarch64',   swt: 'win-aarch64', swtModule: 'win32.win32.aarch64',   jre: [os: 'windows', arch: 'aarch64', ext: 'zip']],
+  macos64     : [type: 'macos', suffix: 'macos64',       swt: 'macos64', swtModule: 'cocoa.macosx.x86_64',       plist: 'Info.plist',         jre: [os: 'mac', arch: 'x64',     ext: 'tar.gz']],
+  macosaarch64: [type: 'macos', suffix: 'macos-aarch64', swt: 'macos-aarch64', swtModule: 'cocoa.macosx.aarch64', plist: 'Info-aarch64.plist', jre: [os: 'mac', arch: 'aarch64', ext: 'tar.gz']],
+]
+platforms.each { p, pc ->
+  pc.jar    = "${n}-${pc.suffix}.jar".toString()                 // Plattform-JAR
+  pc.zip    = "${n}-${pc.suffix}-${systemVersion}.zip".toString() // Release-ZIP
+  pc.exe    = "${n}-${pc.suffix}.exe".toString()                 // nur Windows
+  pc.script = "${n}-${pc.suffix}.sh".toString()                  // nur macOS
+}
+def allPlatformsZip = "${n}-${systemVersion}.zip".toString()
+
+// Zugriff auf Gradle-Dienste innerhalb von Task-Aktionen
+interface InjectedServices {
+  @Inject FileSystemOperations getFsOps()
+}
+def services = objects.newInstance(InjectedServices)
+
+def sha256 = { File f ->
+  def md = MessageDigest.getInstance('SHA-256')
+  f.eachByte(65536) { byte[] buf, int len -> md.update(buf, 0, len) }
+  md.digest().encodeHex().toString()
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Bibliotheken (lib/)
+////////////////////////////////////////////////////////////////////////
+
+// Die Bibliotheken kommen samt ihren Abhaengigkeiten aus Maven Central. "3.+"
+// bedeutet: die neueste Version innerhalb der Hauptversion 3 - eine neue
+// Hauptversion (mit moeglicherweise inkompatibler API) muss man bewusst eintragen.
+// Welche Versionen tatsaechlich verwendet werden, steht in gradle.lockfile.
+// Aktualisieren (danach gradle.lockfile committen):
+//
+//   ./gradlew dependencies --write-locks --refresh-dependencies
+//
+// Bibliotheken, die es nicht auf Maven Central gibt (oder die gepatcht sind,
+// wie H2), liegen in lib.local/ und werden unveraendert nach lib/ kopiert.
+dependencyLocking {
+  lockAllConfigurations()
+}
+
+configurations {
+  classpathLibs // in lib/, im Class-Path der Plattform-JARs und beim Compilieren
+  extraLibs     // nur in lib/ - die laedt Jameica beim Start selbst
+  all {
+    exclude group: 'org.eclipse.platform', module: 'org.eclipse.swt' // kommt je Plattform, siehe unten
+    exclude group: 'junit'                                         // von ws-commons-util
+    exclude group: 'xml-apis'                                      // von ws-commons-util, ist im JDK enthalten
+    exclude group: 'com.google.protobuf'                           // von mysql-connector-j, nur fuer X DevAPI
+    resolutionStrategy.componentSelection.all { ComponentSelection s ->
+      if (s.candidate.version =~ /(?i)(alpha|beta|rc|cr|milestone|preview|snapshot|-ea|[.-]M\d|-b\d)/)
+        s.reject('Keine Vorabversionen')
+    }
+  }
+}
+platforms.each { p, pc -> configurations.create("swt_${p}") { transitive = false } }
+
+dependencies {
+  classpathLibs 'org.bouncycastle:bcpkix-jdk18on:1.+'
+  classpathLibs 'commons-cli:commons-cli:1.+'
+  classpathLibs 'org.apache.commons:commons-lang3:3.+'
+  classpathLibs 'commons-logging:commons-logging:1.+'           // fuer Plugins (z.B. PDFBox in Hibiscus)
+  classpathLibs 'org.glassfish.jaxb:jaxb-runtime:4.+'           // jakarta.xml.bind
+  classpathLibs 'javax.annotation:javax.annotation-api:1.+'
+  classpathLibs 'org.openjdk.nashorn:nashorn-core:15.+'
+  classpathLibs platform('org.ow2.asm:asm-bom:9.+')            // Nashorn verlangt nur asm 7
+  classpathLibs 'com.mckoi:mckoisqldb:1.+'
+  classpathLibs 'be.cyberelf.nanoxml:nanoxml:2.2.3'             // ohne Versionsliste in Maven Central
+  classpathLibs 'org.eclipse.platform:org.eclipse.jface:3.+'
+  classpathLibs 'org.apache.velocity:velocity-engine-core:2.+'
+  extraLibs     'org.apache.xmlrpc:xmlrpc-client:3.+'
+  extraLibs     'org.mariadb.jdbc:mariadb-java-client:4.+'
+  extraLibs     'com.mysql:mysql-connector-j:26.+'
+  platforms.each { p, pc -> add("swt_${p}", "org.eclipse.platform:org.eclipse.swt.${pc.swtModule}:3.+") }
+}
+
+// JARs aus lib.local, die in den Class-Path gehoeren (H2 laedt Jameica selbst)
+def localJars = fileTree('lib.local') { include '**/*.jar'; exclude 'h2/**' }
+
+// Stellt lib/ zusammen. Die Start-Scripts und Plugins verlassen sich auf
+// lib/swt/<plattform>/swt.jar und die Unterordner aus lib.local.
+def prepareLib = tasks.register('prepareLib', Sync) {
+  group = 'build'
+  description = 'Stellt lib/ zusammen: Bibliotheken aus Maven Central und lib.local'
+  duplicatesStrategy = DuplicatesStrategy.FAIL
+  into 'lib'
+  from 'lib.local'
+  from configurations.classpathLibs
+  from configurations.extraLibs.minus(configurations.classpathLibs)
+  platforms.each { p, pc ->
+    from(configurations["swt_${p}"]) {
+      into "swt/${pc.swt}"
+      rename { 'swt.jar' }
+    }
+  }
+}
+
+// Class-Path der Plattform-JARs (ohne jameica.jar und swt.jar)
+def libClasspath = providers.provider {
+  def local = file('lib.local').toPath()
+  configurations.classpathLibs.collect { "lib/${it.name}" }.sort() +
+    localJars.collect { 'lib/' + local.relativize(it.toPath()).toString().replace('\\', '/') }.sort() +
+    ['img', 'lang', 'help']
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Kompilieren
+////////////////////////////////////////////////////////////////////////
+
+sourceSets {
+  main {
+    java.srcDirs = ['src']
+    resources.srcDirs = []
+  }
+  test {
+    // Die Tests in "test" werden (noch) nicht vom Build kompiliert
+    java.srcDirs = []
+    resources.srcDirs = []
+  }
+}
+
+dependencies {
+  implementation files(configurations.classpathLibs, configurations.swt_linux64, localJars)
+}
+
+tasks.withType(JavaCompile).configureEach {
+  options.encoding = encoding
+  options.release = javaRelease as Integer
+  options.deprecation = true
+  options.debugOptions.debugLevel = 'source,lines,vars'
+}
+
+// Icons, Sprachdateien und Hilfetexte landen in img, lang und help im JAR
+tasks.named('processResources', ProcessResources) {
+  from('src/img') { into 'img' }
+  from('src/lang') { into 'lang' }
+  from('src/help') { into 'help' }
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// JAR-Dateien
+////////////////////////////////////////////////////////////////////////
+
+def manifestAttributes = [
+  'Built-By'              : System.getProperty('user.name'),
+  'Built-Date'            : LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE), // liest Application.getBuildDate()
+  'Implementation-Title'  : n,
+  'Implementation-Version': systemVersion,
+]
+
+// Die plattformneutrale JAR-Datei mit allen Klassen
+tasks.named('jar', Jar) {
+  archiveFileName = mainJarName
+  manifest { attributes(manifestAttributes) }
+}
+
+// Die plattformspezifischen JAR-Dateien: nur die Startklasse und der Classpath
+// des OS. Sie werden auch von anderen Projekten direkt gestartet
+// (z.B. hibiscus.server, hibiscus.setup).
+def platformJars = platforms.collect { p, pc ->
+  tasks.register("jar${p.capitalize()}", Jar) {
+    group = 'build'
+    description = "Erzeugt ${pc.jar}"
+    archiveFileName = pc.jar
+    from(sourceSets.main.output) { include '**/Main.class' }
+    includeEmptyDirs = false
+    manifest {
+      attributes(manifestAttributes)
+      attributes('Main-Class': 'de.willuhn.jameica.Main',
+                 'Class-Path': libClasspath.map { ([mainJarName, "lib/swt/${pc.swt}/swt.jar"] + it).join(' ') })
+    }
+  }
+}
+tasks.named('jar') { dependsOn platformJars }
+
+tasks.register('lib') {
+  group = 'build'
+  description = 'Stellt lib/ zusammen und kopiert jameica.jar nach releases/jameica-lib.jar (fuer die Plugins)'
+  dependsOn prepareLib
+  def source = tasks.named('jar', Jar).flatMap { it.archiveFile }
+  def target = file('releases/jameica-lib.jar')
+  inputs.file(source)
+  outputs.file(target)
+  doLast {
+    Files.copy(source.get().asFile.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+  }
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Windows-EXE (launch4j)
+////////////////////////////////////////////////////////////////////////
+
+// launch4j bringt Binaries fuer das Betriebssystem mit, auf dem gebaut wird
+def hostOs = System.getProperty('os.name').toLowerCase()
+def launch4jWorkdir = hostOs.startsWith('windows') ? 'workdir-win32' : (hostOs.contains('mac') ? 'workdir-mac' : 'workdir-linux64')
+
+configurations {
+  launch4j { transitive = false }
+  launch4jBinaries { transitive = false }
+}
+dependencies {
+  // launch4j 3.50 mit den Abhaengigkeiten, die es zum Erzeugen der EXE braucht
+  launch4j 'net.sf.launch4j:launch4j:3.50:core'
+  launch4j 'commons-beanutils:commons-beanutils:1.9.4', 'commons-logging:commons-logging:1.2',
+           'com.thoughtworks.xstream:xstream:1.4.15', 'xmlpull:xmlpull:1.1.3.1', 'xpp3:xpp3_min:1.1.4c'
+  launch4jBinaries "net.sf.launch4j:launch4j:3.50:${launch4jWorkdir}"
+}
+
+// launch4j sucht bin/, head/ und w32api/ neben seiner JAR-Datei
+def launch4jHome = tasks.register('launch4jHome', Sync) {
+  description = 'Stellt launch4j zusammen'
+  into layout.buildDirectory.dir('launch4j')
+  from(configurations.launch4j)
+  from({ zipTree(configurations.launch4jBinaries.singleFile) }) {
+    exclude 'META-INF/**'
+    includeEmptyDirs = false
+    filePermissions { unix('755') } // bin/ld und bin/windres muessen ausfuehrbar sein
+    eachFile { d ->
+      def segments = d.relativePath.segments
+      if (segments.length < 2)
+        d.exclude()
+      else
+        d.relativePath = new RelativePath(true, segments.drop(1))
+    }
+  }
+}
+
+// Numerische Version fuer die EXE (z.B. "2.13.0-nightly" -> "2.13.0.0")
+def exeVersion = ((systemVersion =~ /^\d+(\.\d+)*/)[0][0].tokenize('.') + ['0', '0', '0', '0']).take(4).join('.')
+
+def exeTasks = platforms.findAll { p, pc -> pc.type == 'win' }.collect { p, pc ->
+  tasks.register("exe${p.capitalize()}", JavaExec) {
+    group = 'build'
+    description = "Erzeugt ${pc.exe} (launch4j)"
+    def template = file('build/launch4j.xml')
+    def icon     = file('build/jameica-icon.ico')
+    def exeFile  = layout.buildDirectory.file("exe/${pc.exe}")
+    def xmlFile  = layout.buildDirectory.file("exe/${n}-${pc.suffix}.launch4j.xml")
+    def tokens   = [JAR: pc.jar, JRE: "jre-${p}".toString(), NAME: "${n}-${pc.suffix}".toString(),
+                    VERSION: exeVersion, TXTVERSION: systemVersion]
+    inputs.file(template)
+    inputs.file(icon)
+    inputs.property('tokens', tokens)
+    outputs.file(exeFile)
+    classpath = files(launch4jHome).asFileTree.matching { include '*.jar' }
+    mainClass = 'net.sf.launch4j.Main'
+    args xmlFile.get().asFile.absolutePath
+    doFirst {
+      def xml = template.getText('UTF-8')
+      (tokens + [OUTFILE: exeFile.get().asFile.absolutePath, ICON: icon.absolutePath]).each { k, v ->
+        xml = xml.replace("@${k}@", v.toString())
+      }
+      xmlFile.get().asFile.with {
+        parentFile.mkdirs()
+        setText(xml, 'UTF-8')
+      }
+    }
+  }
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Embedded JREs
+////////////////////////////////////////////////////////////////////////
+
+// Laedt die JREs (Eclipse Temurin) von Adoptium und prueft die SHA-256-Summe.
+// Version und Pruefsumme stehen in gradle.properties.
+def jreCacheDir = file('.gradle/jre')
+def jreTasks = platforms.findAll { p, pc -> pc.jre }.collectEntries { p, pc ->
+  def jreVersion = providers.gradleProperty("jre.${p}.version").get()
+  def jreSha256  = providers.gradleProperty("jre.${p}.sha256").get()
+  def major      = jreVersion.tokenize('.')[0]
+  def fileName   = "OpenJDK${major}U-jre_${pc.jre.arch}_${pc.jre.os}_hotspot_${jreVersion.replace('+', '_')}.${pc.jre.ext}"
+  def url        = "https://github.com/adoptium/temurin${major}-binaries/releases/download/jdk-${jreVersion}/${fileName}"
+  def archive    = new File(jreCacheDir, fileName)
+
+  def download = tasks.register("downloadJre${p.capitalize()}") {
+    description = "Laedt ${fileName} von Adoptium"
+    inputs.property('url', url)
+    inputs.property('sha256', jreSha256)
+    outputs.file(archive)
+    doLast {
+      if (archive.isFile() && sha256(archive) == jreSha256)
+        return
+      logger.lifecycle("Lade ${url}")
+      archive.parentFile.mkdirs()
+      def part = new File("${archive}.part")
+      def client = HttpClient.newBuilder()
+                             .followRedirects(HttpClient.Redirect.NORMAL)
+                             .proxy(ProxySelector.getDefault())
+                             .connectTimeout(Duration.ofSeconds(30))
+                             .build()
+      def response = client.send(HttpRequest.newBuilder(URI.create(url)).build(),
+                                 HttpResponse.BodyHandlers.ofFile(part.toPath()))
+      if (response.statusCode() != 200)
+        throw new GradleException("Download fehlgeschlagen (HTTP ${response.statusCode()}): ${url}")
+      def actual = sha256(part)
+      if (actual != jreSha256) {
+        part.delete()
+        throw new GradleException("SHA-256 von ${fileName} stimmt nicht: erwartet ${jreSha256}, erhalten ${actual}")
+      }
+      Files.move(part.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+  }
+
+  // Entpackt das JRE und schneidet dabei die oberste Verzeichnisebene ab
+  [(p): tasks.register("jre${p.capitalize()}", Sync) {
+    description = "Entpackt das JRE fuer ${p}"
+    dependsOn download
+    from(pc.jre.ext == 'zip' ? zipTree(archive) : tarTree(resources.gzip(archive)))
+    into layout.buildDirectory.dir("jre/${p}")
+    includeEmptyDirs = false
+    eachFile { d ->
+      def segments = d.relativePath.segments
+      if (segments.length < 2)
+        d.exclude()
+      else
+        d.relativePath = new RelativePath(true, segments.drop(1))
+    }
+  }]
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Release-ZIPs
+////////////////////////////////////////////////////////////////////////
+
+// Stellt den Inhalt der Release-ZIPs in releases/gradle-build/dist/jameica zusammen
+def stage = tasks.register('stage', Sync) {
+  description = 'Stellt den Inhalt der Release-ZIPs zusammen'
+  into stageRoot
+  into(n) {
+    from(tasks.named('jar'))
+    from(platformJars)
+    from(exeTasks)
+    from(prepareLib) { into 'lib' }
+    from('build') {
+      include '*.sh', '.jameica', 'rcjameica*', 'jameica.service',
+              'jameica-icon.png', 'jameica-icon.icns', 'README', 'Info*.plist'
+    }
+    from('LICENSE', 'COPYING', 'plugin.xml')
+    if (jreEmbed)
+      jreTasks.each { p, t -> from(t) { into "jre-${p}" } }
+  }
+  // Leerer Ordner fuer die Plugins
+  doLast { stageDir.get().dir('plugins').asFile.mkdirs() }
+}
+
+// Gemeinsame Einstellungen aller Release-ZIPs. Die Dateirechte werden fest
+// vorgegeben, damit das Ergebnis nicht vom Betriebssystem abhaengt.
+def releaseZip = { Zip z, String fileName ->
+  z.group = 'distribution'
+  z.description = "Erzeugt ${fileName}"
+  z.destinationDirectory = releaseDir
+  z.archiveFileName = fileName
+  z.filePermissions { unix('644') }
+  z.dirPermissions { unix('755') }
+}
+
+// Die SWT-Ordner aller anderen Plattformen (werden aus dem ZIP ausgeschlossen)
+def otherSwtDirs = { own, prefix ->
+  platforms.values()*.swt.findAll { it != own }.collect { "${prefix}lib/swt/${it}/**".toString() }
+}
+
+def zipTasks = platforms.collect { p, pc ->
+  if (pc.type == 'macos') {
+    // macOS: Application-Bundle "jameica.app", alle Dateien ausfuehrbar
+    return tasks.register("zip${p.capitalize()}", Zip) {
+      releaseZip(it, pc.zip)
+      filePermissions { unix('755') }
+      dependsOn stage
+      from(stageDir) {
+        include 'plugin.xml', mainJarName, pc.jar, 'LICENSE', 'COPYING', 'README',
+                pc.plist, pc.script, 'jameica-icon.icns', 'plugins', "jre-${p}/**", 'lib/**'
+        exclude otherSwtDirs(pc.swt, '')
+        if (pc.plist != 'Info.plist')
+          rename(java.util.regex.Pattern.quote(pc.plist), 'Info.plist')
+        into "${n}.app"
+      }
+    }
+  }
+
+  // Linux und Windows
+  tasks.register("zip${p.capitalize()}", Zip) {
+    releaseZip(it, pc.zip)
+    if (pc.type == 'linux')
+      duplicatesStrategy = DuplicatesStrategy.FAIL
+
+    from(stage) {
+      include n, "${n}/plugin.xml", "${n}/${mainJarName}", "${n}/${pc.jar}",
+              "${n}/LICENSE", "${n}/COPYING", "${n}/README", "${n}/plugins", "${n}/lib/**"
+      if (pc.type == 'linux') {
+        include "${n}/.jameica", "${n}/jameica-icon.png"
+        if (pc.service)
+          include "${n}/jameica.service"  // wie bisher nur bei linux64
+      }
+      else {
+        include "${n}/${pc.exe}", "${n}/jre-${p}/**"
+      }
+      exclude otherSwtDirs(pc.swt, "${n}/")
+      exclude "${n}/*.icns", "${n}/*.plist"
+    }
+
+    if (pc.type == 'linux') {
+      from(stage) {
+        include "${n}/jameica.sh", "${n}/jameicaserver.sh", "${n}/rcjameica*"
+        filePermissions { unix('755') }
+      }
+    }
+  }
+}
+
+// ZIP mit allen Betriebssystemen
+zipTasks << tasks.register('zipAllPlatforms', Zip) {
+  releaseZip(it, allPlatformsZip)
+  duplicatesStrategy = DuplicatesStrategy.FAIL
+  from(stage) {
+    include n, "${n}/**"
+    exclude "${n}/*.sh", "${n}/rcjameica*"
+  }
+  from(stage) {
+    include "${n}/*.sh", "${n}/rcjameica*"
+    filePermissions { unix('755') }
+  }
+}
+
+tasks.register('zip') {
+  group = 'distribution'
+  description = 'Erzeugt die Release-ZIPs aller Plattformen'
+  dependsOn zipTasks
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Javadoc
+////////////////////////////////////////////////////////////////////////
+
+tasks.named('javadoc', Javadoc) {
+  include 'de/willuhn/jameica/**'
+  options.encoding = encoding
+  options.charSet = encoding
+  options.docEncoding = encoding
+  options.source = javaRelease
+  // Die JDK-Tags @apiNote, @implSpec und @implNote muessen explizit angemeldet werden
+  options.tags('apiNote:a:API Note:', 'implSpec:a:Implementation Requirements:', 'implNote:a:Implementation Note:')
+  // Fehler in der Javadoc brechen den Release-Build nicht ab
+  failOnError = false
+}
+
+tasks.register('javadocZip', Zip) {
+  group = 'documentation'
+  description = "Erzeugt ${n}.javadoc.zip"
+  destinationDirectory = releaseDir
+  archiveFileName = "${n}.javadoc.zip"
+  from(tasks.named('javadoc'))
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Checksummen und GnuPG-Signaturen
+////////////////////////////////////////////////////////////////////////
+
+def releaseFiles = ([allPlatformsZip] + platforms.values()*.zip).collect { new File(releaseDir, it) }
+
+// Format wie bisher: "<hash> *<datei>" in <datei>.SHA-256
+def checksums = tasks.register('checksums') {
+  group = 'distribution'
+  description = 'Erzeugt die SHA-256-Checksummen der Release-ZIPs'
+  dependsOn zipTasks
+  inputs.files(releaseFiles)
+  outputs.files(releaseFiles.collect { new File("${it}.SHA-256") })
+  doLast {
+    releaseFiles.each { f ->
+      new File("${f}.SHA-256").setText("${sha256(f)} *${f.name}${System.lineSeparator()}", 'ISO-8859-1')
+    }
+  }
+}
+
+def gpgTasks = zipTasks.collect { zipTask ->
+  def name = zipTask.name
+  tasks.register("gpg${name.capitalize()}", Exec) {
+    def f   = zipTask.flatMap { it.archiveFile }
+    def asc = f.map { new File("${it.asFile}.asc") }
+    description = "Erzeugt die GnuPG-Signatur fuer ${name}"
+    inputs.file(f)
+    outputs.file(asc)
+    executable gpgExe
+    argumentProviders.add({ ['-asb', '--use-agent', f.get().asFile.absolutePath] } as CommandLineArgumentProvider)
+    standardInput = System.in // fuer eine eventuelle Passwort-Abfrage
+    timeout = Duration.ofSeconds(60)
+    // gpg wuerde sonst nachfragen, ob die vorhandene Datei ueberschrieben werden soll
+    doFirst { asc.get().delete() }
+  }
+}
+
+tasks.register('sign') {
+  group = 'distribution'
+  description = 'Erzeugt Checksummen und GnuPG-Signaturen der Release-ZIPs'
+  dependsOn checksums, gpgTasks
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Gesamt-Builds
+////////////////////////////////////////////////////////////////////////
+
+tasks.register('all') {
+  group = 'distribution'
+  description = 'Offizielles Release: zip, javadocZip, sign, lib'
+  dependsOn 'zip', 'javadocZip', 'sign', 'lib'
+}
+
+tasks.register('fast') {
+  group = 'distribution'
+  description = 'Inoffizielles Release: zip, lib'
+  dependsOn 'zip', 'lib'
+}
+
+tasks.register('nightly') {
+  group = 'distribution'
+  description = 'Nightly-Build: zip, lib und Kopie der ZIPs nach releases/nightly'
+  dependsOn 'zip', 'lib'
+  doLast {
+    services.fsOps.copy { spec ->
+      spec.from(releaseFiles)
+      spec.into(nightlyDir)
+    }
+    services.fsOps.delete { spec -> spec.delete(releaseDir) }
+  }
+}

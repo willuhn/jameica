@@ -16,7 +16,7 @@ import java.util.List;
 
 import javax.annotation.Resource;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.jameica.gui.internal.action.BookmarkOpen;
 import de.willuhn.jameica.search.Result;

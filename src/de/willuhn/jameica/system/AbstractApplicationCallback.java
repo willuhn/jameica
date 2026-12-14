@@ -14,7 +14,7 @@ import java.net.InetAddress;
 
 import javax.security.cert.X509Certificate;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.jameica.messaging.QueryMessage;
 import de.willuhn.jameica.security.Certificate;

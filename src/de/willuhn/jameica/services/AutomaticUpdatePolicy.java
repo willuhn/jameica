@@ -12,7 +12,7 @@ package de.willuhn.jameica.services;
 
 import java.net.URL;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.jameica.plugin.Manifest;
 

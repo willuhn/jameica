@@ -17,10 +17,12 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.velocity.VelocityContext;
-import org.apache.velocity.app.Velocity;
 import org.apache.velocity.app.VelocityEngine;
-import org.apache.velocity.runtime.RuntimeServices;
-import org.apache.velocity.runtime.log.LogChute;
+import org.apache.velocity.runtime.RuntimeConstants;
+import org.slf4j.Marker;
+import org.slf4j.event.Level;
+import org.slf4j.helpers.LegacyAbstractLogger;
+import org.slf4j.helpers.MessageFormatter;
 
 import de.willuhn.boot.BootLoader;
 import de.willuhn.boot.Bootable;
@@ -58,8 +60,7 @@ public class VelocityService implements Bootable
       this.logger = new VelocityLogger();
 
       // Unkonfigurierte Default-Engine
-      this.defaultEngine = new VelocityEngine();
-      this.defaultEngine.setProperty(Velocity.RUNTIME_LOG_LOGSYSTEM,this.logger);
+      this.defaultEngine = this.create();
       this.defaultEngine.init();
     }
     catch (Exception e)
@@ -76,6 +77,30 @@ public class VelocityService implements Bootable
     this.engines.clear();
     this.logger        = null;
     this.defaultEngine = null;
+  }
+
+  /**
+   * Erzeugt eine neue, noch nicht initialisierte Velocity-Engine mit unserem Logger.
+   * Die Engine ist so konfiguriert, dass sich die Templates wie unter Velocity 1.7 verhalten.
+   * @return die neue Engine.
+   */
+  private VelocityEngine create()
+  {
+    VelocityEngine e = new VelocityEngine();
+    e.setProperty(RuntimeConstants.RUNTIME_LOG_INSTANCE,this.logger);
+
+    // Kompatibilitaet zu Velocity 1.7, damit die Templates der Plugins unveraendert
+    // dieselbe Ausgabe erzeugen:
+    // - Leerzeichen und Zeilenumbrueche um Direktiven herum wie in 1.7 behandeln
+    // - "#if($x)" ist wie in 1.7 nur bei null oder false falsch (auch bei leeren Strings/Listen wahr)
+    e.setProperty(RuntimeConstants.SPACE_GOBBLING,"bc");
+    e.setProperty(RuntimeConstants.CHECK_EMPTY_OBJECTS,false);
+
+    // Keine Hinweise auf veraltete Template-Syntax bzw. Einstellungen ins Log schreiben.
+    // Die Einstellungen oben sind bewusst gewaehlt, die Hinweise waeren fuer den
+    // Benutzer nur verwirrend.
+    e.setProperty(RuntimeConstants.RUNTIME_DEPRECATION_WARN,false);
+    return e;
   }
 
   /**
@@ -107,9 +132,8 @@ public class VelocityService implements Bootable
     {
       Logger.debug("init velocity engine for plugin " + mf.getName());
 
-      e = new VelocityEngine();
-      e.setProperty(Velocity.RUNTIME_LOG_LOGSYSTEM,this.logger);
-      e.setProperty(VelocityEngine.FILE_RESOURCE_LOADER_PATH,templates.getAbsolutePath());
+      e = this.create();
+      e.setProperty(RuntimeConstants.FILE_RESOURCE_LOADER_PATH,templates.getAbsolutePath());
       e.init();
 
       // Wir merken uns die Engine
@@ -175,56 +199,87 @@ public class VelocityService implements Bootable
 
 
   /**
-   * Implementieren wir, um die Log-Ausgaben von Velocity zu uns umzuleiten.
+   * Leitet die Log-Ausgaben von Velocity (via SLF4J) in das Jameica-Log um.
+   * INFO wird wie bisher als DEBUG geloggt.
    */
-  static class VelocityLogger implements LogChute
+  static class VelocityLogger extends LegacyAbstractLogger
   {
+    private static final long serialVersionUID = 1L;
+
     /**
-     * @see org.apache.velocity.runtime.log.LogChute#init(org.apache.velocity.runtime.RuntimeServices)
+     * ct.
      */
-    public void init(RuntimeServices rs) throws Exception
+    VelocityLogger()
     {
+      this.name = "velocity";
     }
 
     /**
-     * @see org.apache.velocity.runtime.log.LogChute#isLevelEnabled(int)
+     * @see org.slf4j.Logger#isTraceEnabled()
      */
-    public boolean isLevelEnabled(int level)
+    public boolean isTraceEnabled()
     {
-      return false;
+      return Logger.isLogging(de.willuhn.logging.Level.TRACE);
     }
 
     /**
-     * @see org.apache.velocity.runtime.log.LogChute#log(int, java.lang.String)
+     * @see org.slf4j.Logger#isDebugEnabled()
      */
-    public void log(int level, String msg)
+    public boolean isDebugEnabled()
     {
-      log(level,msg,null);
+      return Logger.isLogging(de.willuhn.logging.Level.DEBUG);
     }
 
     /**
-     * @see org.apache.velocity.runtime.log.LogChute#log(int, java.lang.String, java.lang.Throwable)
+     * @see org.slf4j.Logger#isInfoEnabled()
      */
-    public void log(int level, String msg, Throwable t)
+    public boolean isInfoEnabled()
     {
+      return Logger.isLogging(de.willuhn.logging.Level.DEBUG);
+    }
+
+    /**
+     * @see org.slf4j.Logger#isWarnEnabled()
+     */
+    public boolean isWarnEnabled()
+    {
+      return Logger.isLogging(de.willuhn.logging.Level.WARN);
+    }
+
+    /**
+     * @see org.slf4j.Logger#isErrorEnabled()
+     */
+    public boolean isErrorEnabled()
+    {
+      return Logger.isLogging(de.willuhn.logging.Level.ERROR);
+    }
+
+    /**
+     * @see org.slf4j.helpers.AbstractLogger#getFullyQualifiedCallerName()
+     */
+    protected String getFullyQualifiedCallerName()
+    {
+      return null;
+    }
+
+    /**
+     * @see org.slf4j.helpers.AbstractLogger#handleNormalizedLoggingCall(org.slf4j.event.Level, org.slf4j.Marker, java.lang.String, java.lang.Object[], java.lang.Throwable)
+     */
+    protected void handleNormalizedLoggingCall(Level level, Marker marker, String pattern, Object[] args, Throwable t)
+    {
+      String msg = MessageFormatter.basicArrayFormat(pattern,args);
       switch (level)
       {
-        case LogChute.INFO_ID:
-          Logger.debug(msg);
-          break;
-        case LogChute.WARN_ID:
-          Logger.warn(msg);
-          break;
-        case LogChute.ERROR_ID:
+        case ERROR:
           Logger.error(msg,t);
           break;
-        case LogChute.DEBUG_ID:
-          Logger.debug(msg);
+        case WARN:
+          Logger.warn(msg);
           break;
-        case LogChute.TRACE_ID:
+        case TRACE:
           Logger.trace(msg);
           break;
-        default:
+        default: // INFO und DEBUG
           Logger.debug(msg);
       }
     }

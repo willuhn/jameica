@@ -21,7 +21,7 @@ import java.security.cert.X509Certificate;
 import java.text.DateFormat;
 import java.text.MessageFormat;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.jameica.messaging.CheckTrustMessage;
 import de.willuhn.jameica.messaging.QueryMessage;

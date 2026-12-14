@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Vorlage fuer die Windows-EXE-Dateien (launch4j). Die Platzhalter @...@
+  werden beim Build durch build.gradle (Task "exe...") ersetzt.
+-->
+<launch4jConfig>
+  <dontWrapJar>true</dontWrapJar>
+  <headerType>gui</headerType>
+  <jar>@JAR@</jar>
+  <outfile>@OUTFILE@</outfile>
+  <errTitle>Bitte installieren Sie Java.</errTitle>
+  <cmdLine></cmdLine>
+  <chdir>.</chdir>
+  <priority>normal</priority>
+  <downloadUrl>https://adoptium.net/de/</downloadUrl>
+  <supportUrl></supportUrl>
+  <stayAlive>false</stayAlive>
+  <restartOnCrash>false</restartOnCrash>
+  <manifest></manifest>
+  <icon>@ICON@</icon>
+  <jre>
+    <path>@JRE@</path>
+    <requiresJdk>false</requiresJdk>
+    <requires64Bit>true</requires64Bit>
+    <minVersion></minVersion>
+    <maxVersion></maxVersion>
+    <opt>-Xmx512m -Xss64m -Djava.net.preferIPv4Stack=true -Dswt.autoScale=quarter</opt>
+  </jre>
+  <versionInfo>
+    <fileVersion>@VERSION@</fileVersion>
+    <txtFileVersion>@TXTVERSION@</txtFileVersion>
+    <fileDescription>Jameica</fileDescription>
+    <copyright>Olaf Willuhn</copyright>
+    <productVersion>@VERSION@</productVersion>
+    <txtProductVersion>@TXTVERSION@</txtProductVersion>
+    <productName>Jameica</productName>
+    <companyName>Olaf Willuhn</companyName>
+    <internalName>@NAME@</internalName>
+    <originalFilename>@NAME@.exe</originalFilename>
+    <trademarks></trademarks>
+    <language>GERMAN</language>
+  </versionInfo>
+</launch4jConfig>

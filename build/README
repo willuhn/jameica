@@ -19,7 +19,7 @@ Hinweis:
 # 1. Systemvoraussetzungen                                                #
 ###########################################################################
 
-- Java 17 oder hoeher
+- Java 21 oder hoeher
   Gib "java -version" in einer Shell (Windows: Eingabeaufforderung)
   ein, um die Version zu ueberpruefen.
 

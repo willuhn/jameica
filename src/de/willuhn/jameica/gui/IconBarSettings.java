@@ -15,7 +15,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import de.willuhn.datasource.GenericIterator;
 import de.willuhn.jameica.system.Application;

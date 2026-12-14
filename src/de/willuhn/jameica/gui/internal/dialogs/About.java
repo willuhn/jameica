@@ -9,7 +9,7 @@
  **********************************************************************/
 package de.willuhn.jameica.gui.internal.dialogs;
 
-import org.apache.commons.lang.StringEscapeUtils;
+import org.apache.commons.lang3.StringEscapeUtils;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;

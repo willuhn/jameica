@@ -68,6 +68,16 @@ Falls nicht, so schaue bitte auf [dieser Website](https://www.willuhn.de/wiki/do
 Nutze die Möglichkeiten von Github :-)
 Erstelle einen _Fork_ von diesem Repository und sende einen _Pull-Request_ mit den Anpassungen.
 
+### Jameica selbst bauen
+Jameica wird mit [Gradle](https://gradle.org/) gebaut. Gradle selbst muss nicht installiert sein, der mitgelieferte Wrapper lädt es automatisch.
+Benötigt wird lediglich ein JDK ab Version 21.
+
+* `./gradlew prepareLib` - stellt den Ordner `lib/` zusammen. Die Bibliotheken werden aus Maven Central geladen (siehe `build.gradle`, die verwendeten Versionen stehen in `gradle.lockfile`), ergänzt um die Dateien aus `lib.local/`. Das ist einmalig nach dem Auschecken und nach jeder Änderung an den Bibliotheken nötig - z.B. bevor Jameica aus der IDE gestartet wird.
+* `./gradlew dependencies --write-locks --refresh-dependencies` - aktualisiert die Bibliotheken auf die neuesten Versionen (innerhalb der in `build.gradle` angegebenen Hauptversion). Danach `gradle.lockfile` committen.
+* `./gradlew lib` - wie `prepareLib`, kopiert zusätzlich `jameica.jar` nach `releases/jameica-lib.jar`. Das brauchen die Plugins (z.B. Hibiscus) zum Kompilieren.
+* `./gradlew fast` - erzeugt die Release-ZIPs in `releases/<version>/`. Mit `-Pjre.embedd=true` werden die JREs mitgeliefert (sie werden automatisch von Adoptium geladen).
+* `./gradlew tasks --group distribution` - zeigt alle weiteren Tasks.
+
 ### Du möchtest Dein eigenes Jameica-Plugin programmieren?
 Im Github-Projekt [Jameica Example Plugin](https://github.com/willuhn/jameica.example) findest Du alle Informationen.
 
