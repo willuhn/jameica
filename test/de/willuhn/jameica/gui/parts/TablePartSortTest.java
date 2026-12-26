@@ -10,12 +10,17 @@ import java.util.List;
 import java.util.Locale;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.TableEditor;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FillLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
+import org.eclipse.swt.widgets.Text;
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -208,6 +213,47 @@ public class TablePartSortTest
     part.sortBy("group");
     part.sort();
     assertEquals(2,formatted[0]);
+  }
+
+  @Test
+  public void discardsActiveInlineEditorBeforeReusingRows() throws Exception
+  {
+    Row edited = new Row("a",2);
+    Button defaultButton = new Button(GUI.getShell(),SWT.PUSH);
+    GUI.getShell().setDefaultButton(defaultButton);
+    SortableTable part = new SortableTable(Arrays.asList(edited,new Row("b",1)));
+    part.removeFeature(FeatureSummary.class);
+    part.addColumn("Group","group",null,true);
+    part.addColumn("Amount","amount");
+    part.paint(shell);
+    Table table = control(part);
+    shell.open();
+    shell.layout();
+
+    Rectangle bounds = table.getItem(0).getBounds(0);
+    Event mouseDown = new Event();
+    mouseDown.button = 1;
+    mouseDown.x = bounds.x + bounds.width / 2;
+    mouseDown.y = bounds.y + bounds.height / 2;
+    table.notifyListeners(SWT.MouseDown,mouseDown);
+
+    TableEditor editor = (TableEditor) field(TablePart.class,"editor").get(part);
+    Text editorControl = (Text) editor.getEditor();
+    assertNotNull(editorControl);
+    Object[] changedObject = {null};
+    part.addChangeListener((object,attribute,newValue) -> changedObject[0] = object);
+    editorControl.setFocus();
+    editorControl.setText("edited");
+    assertFalse(defaultButton.getEnabled());
+
+    part.sortBy("amount");
+
+    assertTrue(editorControl.isDisposed());
+    assertTrue(defaultButton.getEnabled());
+    assertNull(changedObject[0]);
+    assertSame(part.getItems().get(0),table.getItem(0).getData());
+    GUI.getShell().setDefaultButton(null);
+    defaultButton.dispose();
   }
 
   private SortableTable table(List<Row> rows)

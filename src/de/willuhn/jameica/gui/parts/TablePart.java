@@ -88,6 +88,7 @@ public class TablePart extends AbstractTablePart
   private Image up                      = null;
   private Image down                    = null;
   private TableEditor editor            = null;
+  private Runnable editorDone           = null;
   //////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////
@@ -797,6 +798,9 @@ public class TablePart extends AbstractTablePart
           final Runnable done = new Runnable() {
             public void run()
             {
+              if (TablePart.this.editorDone == this)
+                TablePart.this.editorDone = null;
+
               if (editorControl != null && !editorControl.isDisposed())
                 editorControl.dispose();
               
@@ -808,6 +812,7 @@ public class TablePart extends AbstractTablePart
               select(item.getData());
             }
           };
+          editorDone = done;
           //
           //////////////////////////////////////////////////////////////////////
 
@@ -1366,6 +1371,16 @@ public class TablePart extends AbstractTablePart
     
     if (sortColumns.isEmpty() || table.getItemCount() == 0)
       return; // nix zu sortieren.
+
+    // Den aktiven Editor schliessen, bevor die TableItems neue Daten erhalten.
+    if (editorDone != null)
+      editorDone.run();
+    else if (editor != null)
+    {
+      Control editorControl = editor.getEditor();
+      if (editorControl != null && !editorControl.isDisposed())
+        editorControl.dispose();
+    }
 
     final TableItem[] items = table.getItems();
     final Object[] data = new Object[items.length];
