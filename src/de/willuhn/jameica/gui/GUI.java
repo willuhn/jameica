@@ -1005,6 +1005,13 @@ public class GUI implements ApplicationController
             if (help != null) help.refreshTheme();
             if (navi != null) navi.refreshTheme();
             refreshWidgets(shell);
+            // Aktuelle Ansicht neu binden, damit explizit gesetzte
+            // Farben (zB in Start-Boxen) im neuen Theme neu gesetzt werden.
+            if (currentView != null)
+            {
+              skipHistory = true;
+              startView(currentView.getClass(), currentView.getCurrentObject());
+            }
           }
           lastDarkMode = dark;
         }
