@@ -21,6 +21,7 @@ import de.willuhn.jameica.system.Settings;
  * Farbwerte.
  * Wir haben die SWT-Farben hier nochmal gekapselt, damit wir sie
  * in Properties-Dateien speichern koennen.
+ * Unterstuetzt jetzt auch Dark Mode durch dynamische Farbableitung.
  */
 public class Color {
 
@@ -30,13 +31,13 @@ public class Color {
 	 * Hintergrundfarbe von Widgets.
 	 * @deprecated Stattdessen sollte nur noch Color.BACKGROUND verwendet werden.
 	 */
-	public final static Color WIDGET_BG   = new Color(null,	                new RGB(255,255,255));
+	public final static Color WIDGET_BG   = new Color(null,	                GUI.getDisplay().getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB());
 
   /**
    * Vordergrundfarbe von Widgets.
    * @deprecated Stattdessen sollte nur noch Color.FOREGROUND verwendet werden.
    */
-  public final static Color WIDGET_FG   = new Color(null,           		  new RGB(0,0,0));
+  public final static Color WIDGET_FG   = new Color(null,           		  GUI.getDisplay().getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB());
 
   /**
    * Hintergrundfarbe der Views.
@@ -63,8 +64,9 @@ public class Color {
 
   /**
    * Rahmenfarbe von Elementen (zB Tabellen).
+   * Wird dynamisch an das Theme angepasst.
    */
-  public final static Color BORDER 			= new Color("color.border",				new RGB(0,0,0));
+  public final static Color BORDER 			= new Color("color.border",				getBorderColor());
 
   /**
    * Farbe von Kommentaren.
@@ -73,33 +75,39 @@ public class Color {
 
   /**
    * Farbe von Fehlertexten.
+   * Wird fuer Dark Mode heller.
    */
-  public final static Color ERROR				= new Color("color.error",				new RGB(250,10,10));
+  public final static Color ERROR				= new Color("color.error",				getErrorColor());
 
   /**
    * Farbe von Erfolgsmeldungen.
+   * Wird fuer Dark Mode heller.
    */
-  public final static Color SUCCESS			= new Color("color.success",			new RGB(0,130,32));
+  public final static Color SUCCESS			= new Color("color.success",			getSuccessColor());
 
   /**
    * Farbe von Links.
+   * Wird fuer Dark Mode heller.
    */
-  public final static Color LINK				= new Color("color.link",					new RGB(0,0,100));
+  public final static Color LINK				= new Color("color.link",					getLinkColor());
 
   /**
    * Farbe von aktiven Links.
+   * Wird fuer Dark Mode heller.
    */
-  public final static Color LINK_ACTIVE	= new Color("color.link.active",	new RGB(0,0,200));
+  public final static Color LINK_ACTIVE	= new Color("color.link.active",	getLinkActiveColor());
 
   /**
    * Hintergrundfarbe von Pflichtfeldern.
+   * Wird fuer Dark Mode angepasst.
    */
-  public final static Color MANDATORY_BG = new Color("color.mandatory.bg",  new RGB(255,240,220));
+  public final static Color MANDATORY_BG = new Color("color.mandatory.bg",  getMandatoryBgColor());
 
   /**
    * Hintergrundfarbe von eigenen Tooltips.
+   * Wird fuer Dark Mode angepasst.
    */
-  public final static Color TOOLTIP_BG = new Color("color.tooltip.bg", new RGB(239,230,159));
+  public final static Color TOOLTIP_BG = new Color("color.tooltip.bg", getTooltipBgColor());
 
   private String name;
 	private RGB value;
@@ -133,6 +141,87 @@ public class Color {
   }
   
   /**
+   * Liefert die Border-Farbe abhaengig vom Theme.
+   * @return die Border-Farbe.
+   */
+  private static RGB getBorderColor()
+  {
+    ThemeManager.initialize();
+    RGB bg = BACKGROUND.getSWTColor().getRGB();
+    return ThemeManager.isDarkMode() ? ThemeManager.lighten(bg, 30) : new RGB(0, 0, 0);
+  }
+  
+  /**
+   * Liefert die Error-Farbe abhaengig vom Theme.
+   * @return die Error-Farbe.
+   */
+  private static RGB getErrorColor()
+  {
+    ThemeManager.initialize();
+    return ThemeManager.isDarkMode() ? new RGB(255, 100, 100) : new RGB(250, 10, 10);
+  }
+  
+  /**
+   * Liefert die Success-Farbe abhaengig vom Theme.
+   * @return die Success-Farbe.
+   */
+  private static RGB getSuccessColor()
+  {
+    ThemeManager.initialize();
+    return ThemeManager.isDarkMode() ? new RGB(100, 200, 100) : new RGB(0, 130, 32);
+  }
+  
+  /**
+   * Liefert die Link-Farbe abhaengig vom Theme.
+   * @return die Link-Farbe.
+   */
+  private static RGB getLinkColor()
+  {
+    ThemeManager.initialize();
+    return ThemeManager.isDarkMode() ? new RGB(100, 150, 255) : new RGB(0, 0, 100);
+  }
+  
+  /**
+   * Liefert die aktive Link-Farbe abhaengig vom Theme.
+   * @return die aktive Link-Farbe.
+   */
+  private static RGB getLinkActiveColor()
+  {
+    ThemeManager.initialize();
+    return ThemeManager.isDarkMode() ? new RGB(150, 180, 255) : new RGB(0, 0, 200);
+  }
+  
+  /**
+   * Liefert die Mandatory-BG-Farbe abhaengig vom Theme.
+   * @return die Mandatory-BG-Farbe.
+   */
+  private static RGB getMandatoryBgColor()
+  {
+    ThemeManager.initialize();
+    if (ThemeManager.isDarkMode())
+      {
+      RGB bg = BACKGROUND.getSWTColor().getRGB();
+      return ThemeManager.lighten(bg, 20);
+      }
+    return new RGB(255, 240, 220);
+  }
+  
+  /**
+   * Liefert die Tooltip-BG-Farbe abhaengig vom Theme.
+   * @return die Tooltip-BG-Farbe.
+   */
+  private static RGB getTooltipBgColor()
+  {
+    ThemeManager.initialize();
+    if (ThemeManager.isDarkMode())
+      {
+      RGB bg = BACKGROUND.getSWTColor().getRGB();
+      return ThemeManager.lighten(bg, 15);
+      }
+    return new RGB(239, 230, 159);
+  }
+  
+  /**
 	 * ct.
    * @param name Alias-Name der Farbe.
    * @param defaultValue Default-Farbwert.
@@ -150,7 +239,7 @@ public class Color {
   public final org.eclipse.swt.graphics.Color getSWTColor()
 	{
 		if (value == null)
-  		value = name != null ? settings.getRGB(name,defaultValue) : defaultValue;
+    		value = name != null ? settings.getRGB(name,defaultValue) : defaultValue;
       
     org.eclipse.swt.graphics.Color c = colorCache.get(value.toString());
     if (c != null && !c.isDisposed())

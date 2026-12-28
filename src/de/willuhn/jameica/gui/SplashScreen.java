@@ -129,7 +129,7 @@ public class SplashScreen implements ProgressMonitor, Runnable
     shell.setAlpha(Customizing.SETTINGS.getInt("application.splashscreen.alpha",255));
     String name = Application.getI18n().tr(Customizing.SETTINGS.getString("application.name","Jameica {0}"),Application.getManifest().getVersion().toString());
     shell.setText(name);
-    shell.setBackground(new Color(display,0,0,0));
+    shell.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
   }
   
   /**
@@ -244,12 +244,12 @@ public class SplashScreen implements ProgressMonitor, Runnable
     
     label.setImage(image);
     label.setLayoutData(new GridData(GridData.HORIZONTAL_ALIGN_FILL));
-    label.setBackground(new Color(display,0,0,0));
+    label.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
 
     // Label erzeugen und Image drauf pappen
     textLabel = new Label(shell, SWT.NONE);
-    textLabel.setForeground(new Color(display,255,255,255));
-    textLabel.setBackground(new Color(display,0,0,0));
+    textLabel.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    textLabel.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
     textLabel.setText(this.text == null ? "" : this.text);
     textLabel.setLayoutData(new GridData(GridData.HORIZONTAL_ALIGN_FILL));
 
@@ -257,7 +257,7 @@ public class SplashScreen implements ProgressMonitor, Runnable
     bar.setMaximum(100);
 
     // Vorder- und Hintergrund des Balkens
-    bar.setBackground(new Color(display,255,255,255));
+    bar.setBackground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
     GridData barGd = new GridData(GridData.HORIZONTAL_ALIGN_FILL);
     barGd.verticalIndent = 0;
     bar.setLayoutData(barGd);
