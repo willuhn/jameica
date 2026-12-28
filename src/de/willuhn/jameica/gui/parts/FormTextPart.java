@@ -170,8 +170,11 @@ public class FormTextPart implements Part {
   {
     if (text == null || text.isDisposed())
       return;
-    applyThemeColors();
+    // Erst neu setzen, dann Farben anwenden: setText() setzt die
+    // FormText-Farben (inkl. HyperlinkSettings) zurueck.
     refresh();
+    applyThemeColors();
+    text.redraw();
   }
 
   /**

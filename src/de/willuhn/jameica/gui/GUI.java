@@ -1065,6 +1065,23 @@ public class GUI implements ApplicationController
             // (macOS-Theme-Cache), danach ist Color.BACKGROUND aktuell.
             if (help != null) help.refreshTheme();
             if (navi != null) navi.refreshTheme();
+            // Der macOS-Theme-Cache (AppleInterfaceStyle) kann den
+            // Farb-Flip bis zu ~1s verzögern - dann liefen die
+            // Refreshes noch mit altem Cache. Zweiter Durchlauf
+            // nach 1500ms, wenn der Cache sicher abgelaufen ist.
+            final boolean pendingDark = dark;
+            display.timerExec(1500, new Runnable() {
+              public void run()
+              {
+                if (shell.isDisposed())
+                  return;
+                if (de.willuhn.jameica.gui.util.ThemeManager.isDarkMode() != pendingDark)
+                  return;
+                refreshWidgets(shell);
+                if (help != null) help.refreshTheme();
+                if (navi != null) navi.refreshTheme();
+              }
+            });
           }
           lastDarkMode = dark;
         }
