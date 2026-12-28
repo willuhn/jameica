@@ -971,12 +971,18 @@ public class GUI implements ApplicationController
   {
     if (control == null || control.isDisposed())
       return;
-    control.redraw();
     if (control instanceof org.eclipse.swt.widgets.Composite)
     {
+      // Composites mit unveraendertem SWT-Systemhintergrund zeigen auf
+      // macOS nach einem Theme-Wechsel die stale Farbe. Nur diese
+      // explizit auf das aktuelle Theme setzen, eigene Farben bleiben.
+      org.eclipse.swt.widgets.Display display = control.getDisplay();
+      if (display != null && control.getBackground() == display.getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_BACKGROUND))
+        control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
       for (org.eclipse.swt.widgets.Control child : ((org.eclipse.swt.widgets.Composite) control).getChildren())
         refreshWidgets(child);
     }
+    control.redraw();
   }
 
   /**
@@ -1012,6 +1018,10 @@ public class GUI implements ApplicationController
               skipHistory = true;
               startView(currentView.getClass(), currentView.getCurrentObject());
             }
+            // Nach dem Rebind erneut durchlaufen, damit auch neu
+            // erzeugte Composites ohne expliziten Hintergrund
+            // das neue Theme erhalten.
+            refreshWidgets(shell);
           }
           lastDarkMode = dark;
         }
