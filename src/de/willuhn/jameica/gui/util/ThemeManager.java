@@ -22,14 +22,32 @@ import de.willuhn.jameica.gui.GUI;
 public class ThemeManager
 {
   private static boolean darkMode = false;
+  private static long lastMacCheck = 0;
+  private static Boolean macDark = null;
 
   /**
-   * Erkennt das aktuelle System-Theme live (nicht nur einmalig beim Start),
-   * basierend auf der Helligkeit der SWT-Systemfarben. So werden auch
-   * Theme-Wechsel waehrend der Laufzeit erkannt.
+   * Erkennt das aktuelle System-Theme live (nicht nur einmalig beim Start).
+   * Auf macOS meldet SWT die Systemfarben beim Theme-Wechsel nicht
+   * zuverlaessig, daher wird dort die AppleInterfaceStyle-Einstellung
+   * abgefragt. Auf anderen Plattformen wird die Helligkeit der
+   * SWT-Systemfarbe verwendet.
    */
   public static void initialize()
   {
+    if (isMacOS())
+      {
+      long now = System.currentTimeMillis();
+      if (macDark == null || now - lastMacCheck >= 1000)
+        {
+        lastMacCheck = now;
+        macDark = detectMacDarkMode();
+        }
+      if (macDark != null)
+        {
+        darkMode = macDark.booleanValue();
+        return;
+        }
+      }
     Display display = GUI.getDisplay();
     if (display != null && !display.isDisposed())
       {
@@ -44,6 +62,39 @@ public class ThemeManager
         darkMode = brightness < 128;
         }
       }
+  }
+
+  private static boolean isMacOS()
+  {
+    String os = System.getProperty("os.name", "");
+    return os.toLowerCase().contains("mac");
+  }
+
+  /**
+   * Liest auf macOS die globale Appearance-Einstellung.
+   * @return true bei Dark Mode, false bei Light Mode, null wenn nicht lesbar.
+   */
+  private static Boolean detectMacDarkMode()
+  {
+    try
+    {
+      Process p = new ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").redirectErrorStream(true).start();
+      java.io.InputStream in = p.getInputStream();
+      java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[256];
+      int n;
+      while ((n = in.read(buf)) != -1)
+        baos.write(buf, 0, n);
+      int rc = p.waitFor();
+      String out = baos.toString().trim();
+      if (rc != 0 || out.isEmpty())
+        return Boolean.FALSE; // Kein Eintrag = Light Mode
+      return Boolean.valueOf("Dark".equalsIgnoreCase(out));
+    }
+    catch (Exception e)
+    {
+      return null;
+    }
   }
 
   /**

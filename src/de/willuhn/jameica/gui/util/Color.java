@@ -136,6 +136,19 @@ public class Color {
       return;
     WIDGET_BG.defaultValue = display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
     WIDGET_FG.defaultValue = display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB();
+    // SWT meldet auf macOS die Systemfarben nach einem Wechsel nicht immer
+    // aktualisiert - dann synthetische Defaults fuer das erkannte Theme nutzen.
+    int bgBrightness = (WIDGET_BG.defaultValue.red + WIDGET_BG.defaultValue.green + WIDGET_BG.defaultValue.blue) / 3;
+    if (dark && bgBrightness >= 128)
+    {
+      WIDGET_BG.defaultValue = new RGB(45, 45, 45);
+      WIDGET_FG.defaultValue = new RGB(235, 235, 235);
+    }
+    else if (!dark && bgBrightness < 128)
+    {
+      WIDGET_BG.defaultValue = new RGB(255, 255, 255);
+      WIDGET_FG.defaultValue = new RGB(0, 0, 0);
+    }
     BACKGROUND.defaultValue = WIDGET_BG.defaultValue;
     FOREGROUND.defaultValue = WIDGET_FG.defaultValue;
     WHITE.defaultValue = display.getSystemColor(SWT.COLOR_WHITE).getRGB();
