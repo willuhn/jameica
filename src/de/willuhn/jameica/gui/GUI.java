@@ -1019,7 +1019,11 @@ public class GUI implements ApplicationController
             control.setForeground(new org.eclipse.swt.graphics.Color(org.eclipse.swt.widgets.Display.getDefault(), new org.eclipse.swt.graphics.RGB(0, 0, 0)));
           }
         }
-        else if ((dark && brightness >= 128) || (!dark && brightness < 128))
+        else if ((dark && brightness >= 128) || (!dark && brightness < 128)
+            // Achromatische Grautoene sind Theme-Hintergruende (zB 242
+            // statt weiss) und werden immer auf das aktuelle Theme
+            // zurueckgesetzt, damit die App einheitlich weiss/dunkel ist.
+            || (bg.red == bg.green && bg.green == bg.blue))
         {
           control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
           control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
