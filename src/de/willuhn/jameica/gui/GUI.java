@@ -963,17 +963,51 @@ public class GUI implements ApplicationController
   }
 
   /**
+   * Zeichnet alle Widgets rekursiv neu, damit Systemfarben
+   * nach einem Theme-Wechsel uebernommen werden.
+   * @param control Start-Control.
+   */
+  private static void refreshWidgets(org.eclipse.swt.widgets.Control control)
+  {
+    if (control == null || control.isDisposed())
+      return;
+    control.redraw();
+    if (control instanceof org.eclipse.swt.widgets.Composite)
+    {
+      for (org.eclipse.swt.widgets.Control child : ((org.eclipse.swt.widgets.Composite) control).getChildren())
+        refreshWidgets(child);
+    }
+  }
+
+  /**
    * Main-Loop
    */
   private void loop()
   {
     int retry = 0;
-    
+    long lastThemeCheck = 0;
+    Boolean lastDarkMode = null;
+
     navi.select("jameica.start");
     while (!shell.isDisposed() && !stop && retry < 4)
     {
       try
       {
+        // Theme-Wechsel zur Laufzeit erkennen (max. alle 500 ms pruefen)
+        long now = System.currentTimeMillis();
+        if (now - lastThemeCheck >= 500)
+        {
+          lastThemeCheck = now;
+          boolean dark = de.willuhn.jameica.gui.util.ThemeManager.isDarkMode();
+          if (lastDarkMode != null && lastDarkMode.booleanValue() != dark)
+          {
+            Logger.info("system theme changed to " + (dark ? "dark" : "light") + " mode, refreshing UI");
+            if (help != null) help.refreshTheme();
+            if (navi != null) navi.refreshTheme();
+            refreshWidgets(shell);
+          }
+          lastDarkMode = dark;
+        }
         if (!display.readAndDispatch()) display.sleep();
       }
       catch (IllegalArgumentException e)
