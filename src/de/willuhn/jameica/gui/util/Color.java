@@ -168,6 +168,9 @@ public class Color {
 			} catch (Exception ignored) { }
 			return defaultValue != null ? defaultValue : new RGB(0,0,0);
 		}
+		// Link-Farben im Dark Mode immer aufhellen (auch bei gespeicherter Einstellung)
+		if ((derived == Derived.LINK || derived == Derived.LINK_ACTIVE) && ThemeManager.isDarkMode())
+			return derived == Derived.LINK ? new RGB(120,160,255) : new RGB(150,185,255);
 		if (derived != Derived.NONE && name != null && settings.getString(name + ".r", null) == null) {
 			if (derived == Derived.COMMENT) return getMiddle(BACKGROUND, FOREGROUND);
 			if (derived == Derived.BORDER) return ThemeManager.getBorderRGB();
