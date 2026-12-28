@@ -1010,11 +1010,11 @@ public class GUI implements ApplicationController
           }
           else
           {
-            // Color.BACKGROUND/FOREGROUND sind nach einem Wechsel
-            // synthetisch (weiss/schwarz) - die SWT-Systemfarbe waere
-            // auf macOS noch stale (dunkler Grauton).
-            control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
-            control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+            // Light Mode: Buttons gar nicht anfassen. Nach dem Rebind
+            // sind sie frisch nativ und hell. Explizite Farben auf
+            // nativen macOS-PUSH-Buttons zeichnen die Flaeche schwarz
+            // (statt weiss) bzw. hinterlassen eine schwarze Umrandung.
+            // Nur das unten folgende redraw() sorgt fuer Aktualisierung.
           }
         }
         else if ((dark && brightness >= 128) || (!dark && brightness < 128))
