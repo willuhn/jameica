@@ -4,7 +4,7 @@ Diese Dokumentation beschreibt, wie der Dark Mode in Jameica (und Hibiscus)
 implementiert ist, welche Probleme dabei auftreten und wie Add-on-Entwickler
 ihre eigenen Ansichten/Dialoge Dark-Mode-fähig machen.
 
-Branch: `dark-mode-refactor-clean` (Jameica und Hibiscus)
+Branch: `dark-mode-refactor-clean` (Jameica, Hibiscus und Hibiscus Mashup)
 
 ---
 
@@ -34,6 +34,7 @@ Theme-/Farblogik und einen kontrollierten Refresh bei Theme-Wechseln.
 | `gui/parts/TitlePart.java` | View-Überschrift wird mit `Color.FOREGROUND` gezeichnet. |
 | `gui/parts/TablePart.java` | Tabellen-/Header-Farben beim Erzeugen aus der Palette und per `ThemeListener` neu bei jedem Wechsel. |
 | `gui/parts/ButtonArea.java` | Composite wird beim Erzeugen mit `INHERIT_NONE` + Paletten-Hintergrund gesetzt und per `ThemeListener` neu gefärbt. |
+| `gui/parts/FormTextPart.java` | Hyperlink-/Textfarben per `ThemeListener` neu (Link-Farben im Dark Mode aufgehellt, auch bei gespeicherter `color.link.*`-Einstellung). |
 | `gui/parts/PanelButton.java` | Hintergrund wird mit der aktuellen Palette gefüllt (das Bild ist transparent); Text mit `Color.FOREGROUND`. Canvas-Hintergrund nutzt die Palette statt `SWT.COLOR_LIST_BACKGROUND` (Cocoa-Systemfarbe, wechselt nicht mit). |
 | `gui/calendar/DayRendererImpl.java`, `CalendarPart.java` | RGB-Clamping, Termin-Farben nur bei ausreichendem Kontrast, Kalender rendert per `ThemeListener` neu. |
 | `lib/swt/macos-aarch64/swt.jar`, `lib/swt/macos64/swt.jar` | SWT **3.131 → 3.135** (Eclipse 4.41) — nur macOS. Mit 3.131 zeichnet Cocoa den Fenster-/Composite-Grund im Hell-Modus hellgrau statt weiß. Windows/Linux-JARs und alle anderen UI-JARs (JFace, `ui.forms`, …) bleiben im Originalstand. |
@@ -45,6 +46,21 @@ Theme-/Farblogik und einen kontrollierten Refresh bei Theme-Wechseln.
 | `gui/ColorUtil.java` | `chartBackground()`/`chartForeground()` (theme-abhängig). Benutzerdefinierte Umsatz-Kategorien-Farben und Soll/Haben-Farben werden im Dark Mode bei zu geringem Kontrast zum Hintergrund aufgehellt. |
 | `gui/chart/BarChart.java`, `LineChart.java`, `VergleichBarChart.java` | Feste `COLOR_WHITE`/`COLOR_BLACK`/`COLOR_DARK_GRAY` durch die `ColorUtil`-Helfer ersetzt. |
 | `gui/parts/UmsatzList.java`, `KontoList.java`, `EmpfaengerList.java` | Normale `Color.FOREGROUND`-Sets entfernt (native Vordergrundfarbe); semantische Farben (`COMMENT`, `ERROR`, `LINK`) bleiben. |
+
+### 2.3 Hibiscus Mashup (`hibiscus.mashup`, Branch `dark-mode-refactor-clean`)
+
+Gleicher Ansatz wie Jameica/Hibiscus: zentrale Theme-Helfer statt Systemfarben,
+`applyThemeToShell()` nach jedem Dialog-`paint()`. Mashup hat keine eigene
+Theme-Erkennung — es delegiert an Jameicas `Color`/`ThemeManager`.
+
+| Bereich | Änderung |
+|---|---|
+| `org/eclipse/wb/swt/SWTResourceManager.java` | Zentrale Helfer `getThemeBackground()` / `getThemeForeground()` / `getThemeLink()` / `getThemeHoverBackground()` — delegieren an Jameicas `Color.BACKGROUND` / `Color.FOREGROUND` / `Color.LINK` bzw. `ThemeManager.getInputBackgroundRGB()` (Fallback: SWT-Systemfarbe, falls Jameica nicht verfügbar ist). |
+| `gui/dialogs/AbstractDialog.java` | Ruft nach `paint()` `GUI.applyThemeToShell()` auf (wie Jameica). |
+| `gui/dialogs/security/CaptchaDialog.java`, `ImageTANAuthDialog.java` | `getSystemColor(1)` (stale auf Cocoa) durch `getThemeBackground()` ersetzt. |
+| `gui/dialogs/NotifyDialog.java`, `gui/wizards/AccountCreator.java` | `COLOR_LINK_FOREGROUND` durch `getThemeLink()` ersetzt (Dark-Mode-Aufhellung). Paint-Handler in `AccountCreator` nutzt `getThemeForeground()` statt `getSystemColor(1)`. |
+| `gui/wizards/AccountCreator.java`, `AccountAssistantWizard.java`, `gui/controller/AccountAssistantControls.java` | Hover-/Normal-Zustände selbst gezeichneter Composite-Buttons: SWT-System-Schattenfarben (`COLOR_WIDGET_NORMAL_SHADOW` / `HIGHLIGHT_SHADOW`) durch `getThemeBackground()` / `getThemeHoverBackground()` ersetzt. |
+| `gui/utils/Container.java` | Nur semantische `Color.ERROR`-Sets — unverändert. Views (`Welcome`, `License`) nutzen native Controls — unverändert. |
 
 ## 3. Die zentrale Farbarchitektur
 
@@ -151,4 +167,4 @@ ThemeManager.addThemeListener(new ThemeManager.ThemeListener() {
 - **Start** in beiden Modi (hell/dunkel) ohne Neustart.
 - **Theme-Wechsel in beiden Richtungen ohne Neustart und ohne Viewwechsel** (sonst verdecken zufällige Rebinds Fehler).
 - Prüfen: Startseite, Kalender/Termine, Tabellen (Konten, Umsätze, Daueraufträge), Navigation, Charts, Einstellungs-Dialoge (Jameica + Hibiscus), Dialoge (z. B. Synchronisierungsoptionen, Konto-Limits) — jeweils in beiden Modi und nach Wechsel ohne Neustart.
-- Builds: Jameica `(cd build && ant zip)`; Hibiscus `ant -Ddefine.jameica.dir=<jameica-build> fast`.
+- Builds: Jameica `(cd build && ant zip)`; Hibiscus `ant -Ddefine.jameica.dir=<jameica-build> fast`; Mashup `./mvnw -o -DskipTests -Djameica.home=<jameica-app> -Dhibiscus.home=<hibiscus-plugin> -Dswt.platform=macos-aarch64 compile`.
