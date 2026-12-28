@@ -39,6 +39,7 @@ import org.eclipse.swt.widgets.Listener;
 import de.willuhn.jameica.gui.GUI;
 import de.willuhn.jameica.gui.util.Font;
 import de.willuhn.jameica.gui.util.SWTUtil;
+import de.willuhn.jameica.gui.util.ThemeManager;
 import de.willuhn.jameica.messaging.StatusBarMessage;
 import de.willuhn.jameica.system.Application;
 import de.willuhn.logging.Level;
@@ -246,7 +247,7 @@ public class DayRendererImpl implements DayRenderer
     // Farbe des Textes
     RGB fg = a.getColor();
     if (fg != null)
-      label.setForeground(getColor(fg));
+      label.setForeground(getColor(adjustForTheme(fg)));
 
     // Name und Beschreibung
     String name = a.getName();
@@ -272,7 +273,7 @@ public class DayRendererImpl implements DayRenderer
     // Farbe des Textes.
     RGB fg = a.getColor();
     if (fg != null)
-      label.setForeground(getColor(fg));
+      label.setForeground(getColor(adjustForTheme(fg)));
 
     // Name und Beschreibung
     String name = a.getName();
@@ -328,6 +329,17 @@ public class DayRendererImpl implements DayRenderer
     return this.getColor(new RGB(r + offset,g + offset,b + offset));
   }
   
+  /**
+   * Hellt dunkle Terminfarben im Dark Mode auf, damit sie auf dem
+   * dunklen Hintergrund lesbar bleiben. Im Light Mode unveraendert.
+   */
+  private RGB adjustForTheme(RGB rgb)
+  {
+    if (ThemeManager.isDarkMode() && ThemeManager.isDark(rgb))
+      return ThemeManager.lighten(rgb, 45);
+    return rgb;
+  }
+
   /**
    * Liefert ein Color-Objekt fuer den angegebenen Farb-Code.
    * @param rgb der Farbcode.
