@@ -93,7 +93,7 @@ public class WorkdirChooser
       GridData gd = new GridData(GridData.FILL_HORIZONTAL);
       gd.horizontalSpan = 3;
       Label text = new Label(this.shell,SWT.WRAP);
-      text.setText("Bitte w‰hlen Sie den Ordner, in dem die Benutzerdaten gespeichert werden sollen.");
+      text.setText("Bitte w√§hlen Sie den Ordner, in dem die Benutzerdaten gespeichert werden sollen.");
       text.setLayoutData(gd);
     }
 
@@ -127,7 +127,7 @@ public class WorkdirChooser
       
       final DirectoryDialog dialog = new DirectoryDialog(shell);
       dialog.setText("Benutzer-Ordner");
-      dialog.setMessage("Bitte w‰hlen Sie den Ordner, in dem die Benutzerdaten gespeichert werden sollen.");
+      dialog.setMessage("Bitte w√§hlen Sie den Ordner, in dem die Benutzerdaten gespeichert werden sollen.");
       dialog.setFilterPath(suggest);
 
       final Button button = new Button(this.shell,SWT.PUSH);
@@ -154,7 +154,7 @@ public class WorkdirChooser
       GridData gd = new GridData(GridData.FILL_HORIZONTAL);
       gd.horizontalSpan = 2;
       this.error = new Label(this.shell,SWT.NONE);
-      this.error.setForeground(new Color(this.display,250,10,10));
+      this.error.setForeground(de.willuhn.jameica.gui.util.Color.ERROR.getSWTColor());
       this.error.setLayoutData(gd);
       this.error.setText("\n");
     }
@@ -168,7 +168,7 @@ public class WorkdirChooser
       GridData gd = new GridData(GridData.FILL_HORIZONTAL);
       gd.horizontalSpan = 2;
       this.check = new Button(this.shell,SWT.CHECK);
-      this.check.setText("K¸nftig immer diesen Ordner verwenden");
+      this.check.setText("K√ºnftig immer diesen Ordner verwenden");
       this.check.setLayoutData(gd);
     }
     
@@ -187,7 +187,7 @@ public class WorkdirChooser
       apply.setEnabled(false);
       apply.setLayoutData(new GridData(GridData.HORIZONTAL_ALIGN_END));
       apply.setImage(getImage("ok.png"));
-      apply.setText("‹bernehmen");
+      apply.setText("√úbernehmen");
       apply.addSelectionListener(new SelectionAdapter() {
         public void widgetSelected(SelectionEvent e)
         {
@@ -269,7 +269,7 @@ public class WorkdirChooser
       
       if (dir == null || dir.trim().length() == 0)
       {
-        this.error.setText("Bitte w‰hlen Sie einen Ordner aus.");
+        this.error.setText("Bitte w√§hlen Sie einen Ordner aus.");
         return null;
       }
 
@@ -281,14 +281,14 @@ public class WorkdirChooser
       {
         if (Platform.inProgramDir(file))
         {
-          this.error.setText("Bitte w‰hlen Sie einen Benutzer-Ordner, der sich\nauﬂerhalb des Programm-Verzeichnisses befindet.");
+          this.error.setText("Bitte w√§hlen Sie einen Benutzer-Ordner, der sich\nau√üerhalb des Programm-Verzeichnisses befindet.");
           return null;
         }
       }
       catch (Exception e)
       {
         Logger.error("unable to check canonical path",e);
-        this.error.setText("Benutzer-Ordner nicht ausw‰hlbar: " + e.getMessage());
+        this.error.setText("Benutzer-Ordner nicht ausw√§hlbar: " + e.getMessage());
         return null;
       }
       
