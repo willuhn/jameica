@@ -71,7 +71,7 @@ public class Color {
   /**
    * Farbe von Kommentaren.
    */
-  public final static Color COMMENT 		= new Color("color.comment",			getMiddle(BACKGROUND,FOREGROUND));
+  public final static Color COMMENT 		= new Color("color.comment",			getCommentColor());
 
   /**
    * Farbe von Fehlertexten.
@@ -247,10 +247,41 @@ public class Color {
 	 * Liefert das zugehoerige SWT-Color-Objekt.
    * @return die zugehoerige SWT-Farbe.
    */
+  private static RGB getCommentColor()
+  {
+    ThemeManager.initialize();
+    RGB middle = getMiddle(BACKGROUND,FOREGROUND);
+    // Auf dunklem Hintergrund deutlich aufhellen, sonst kaum lesbar
+    return ThemeManager.isDarkMode() ? ThemeManager.lighten(middle, 35) : middle;
+  }
+
+  /**
+   * Prueft, ob eine gespeicherte Farbe gegen den aktuellen Hintergrund
+   * noch ausreichend Kontrast hat. Gespeicherte Light-Mode-Farben
+   * (zB dunkelblau/grau) wuerden auf dunklem Hintergrund sonst
+   * kaum lesbar sein -> dann wird der theme-abhaengige Default genutzt.
+   */
+  private boolean hasUsableContrast(RGB stored)
+  {
+    if (stored == null || defaultValue == null)
+      return true;
+    RGB bg = BACKGROUND.defaultValue;
+    int storedBrightness = (stored.red + stored.green + stored.blue) / 3;
+    int bgBrightness = (bg.red + bg.green + bg.blue) / 3;
+    boolean isBackgroundColor = name != null && name.endsWith(".bg");
+    if (isBackgroundColor)
+      return ThemeManager.isDarkMode() ? storedBrightness < 128 : storedBrightness > 128;
+    // Text-/Akzentfarben brauchen deutlichen Helligkeitsunterschied zum Hintergrund
+    return Math.abs(storedBrightness - bgBrightness) >= 50;
+  }
+
   public final org.eclipse.swt.graphics.Color getSWTColor()
 	{
 		if (value == null)
-    		value = name != null ? settings.getRGB(name,defaultValue) : defaultValue;
+    {
+      RGB stored = name != null ? settings.getRGB(name,defaultValue) : defaultValue;
+      value = hasUsableContrast(stored) ? stored : defaultValue;
+    }
       
     org.eclipse.swt.graphics.Color c = colorCache.get(value.toString());
     if (c != null && !c.isDisposed())
