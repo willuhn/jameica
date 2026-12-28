@@ -494,6 +494,9 @@ public abstract class AbstractDialog<T>
 						throw new RuntimeException(t);
 					}
 
+          // Dialog-Shell mit der aktuellen Theme-Palette einfärben
+          GUI.applyThemeToShell();
+
           if (height != SWT.DEFAULT || width != SWT.DEFAULT)
           {
             // Die Breite oder Hoehe wurde geaendert. Also uebernehmen

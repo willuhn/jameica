@@ -34,6 +34,8 @@ public class Headline
     title.setText(headline);
     title.setLayoutData(new GridData());
     title.setFont(Font.H2.getSWTFont());
+    title.setForeground(Color.FOREGROUND.getSWTColor());
+    title.setBackground(Color.BACKGROUND.getSWTColor());
   }
 }
 

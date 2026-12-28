@@ -556,7 +556,26 @@ public class TablePart extends AbstractTablePart
     table.setLayoutData(new GridData(GridData.FILL_BOTH));
     table.setLinesVisible(true);
     table.setHeaderVisible(true);
+    table.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    table.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    table.setHeaderBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    table.setHeaderForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
     table.setEnabled(this.enabled);
+    // Header-/Tabellenfarben bei Theme-Wechsel selbst neu setzen
+    final de.willuhn.jameica.gui.util.ThemeManager.ThemeListener tl = new de.willuhn.jameica.gui.util.ThemeManager.ThemeListener() {
+      public void themeChanged(boolean darkMode) {
+        if (table.isDisposed()) return;
+        table.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        table.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+        table.setHeaderBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        table.setHeaderForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+        table.redraw();
+      }
+    };
+    de.willuhn.jameica.gui.util.ThemeManager.addThemeListener(tl);
+    table.addDisposeListener(new DisposeListener() {
+      public void widgetDisposed(DisposeEvent e) { de.willuhn.jameica.gui.util.ThemeManager.removeThemeListener(tl); }
+    });
     
     if (rememberOrder)
     {

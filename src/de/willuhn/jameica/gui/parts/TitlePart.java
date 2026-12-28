@@ -164,7 +164,7 @@ public class TitlePart implements Part
     ///////////////////////////////
     // Der Titel selbst
     title = SWTUtil.getCanvas(head,image, SWT.RIGHT | SWT.LEFT);
-    title.setBackground(GUI.getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
+    title.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
     title.setLayout(SWTUtil.createGrid(1,false));
     {
       GridData gd = new GridData(GridData.FILL_HORIZONTAL);
@@ -176,6 +176,7 @@ public class TitlePart implements Part
       public void handleEvent(Event event)
       {
         GC gc = event.gc;
+        gc.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
         gc.setFont(FONT.getSWTFont());
         // kein Hintergrund hinter dem Text malen
         // Ist zumindest unter Linux nicht noetig. Windows und OSX muesste man mal noch testen

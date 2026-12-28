@@ -139,7 +139,7 @@ public class DayRendererImpl implements DayRenderer
       
       // Die Farbe vom Day-Label machen wir einen Tick dunkler
       RGB rgb = color.getRGB();
-      this.day.setBackground(getColor(new RGB(rgb.red - 15,rgb.green - 15, rgb.blue - 15)));
+      this.day.setBackground(getColor(shade(rgb, -15)));
       //
       ////////////////////////////////////////////////////////////////////////////
 
@@ -243,10 +243,12 @@ public class DayRendererImpl implements DayRenderer
     label.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
     label.addMouseListener(createListener(a));
 
-    // Farbe des Textes
+    // Farbe des Textes (nur bei ausreichendem Kontrast, sonst System-Vordergrund)
     RGB fg = a.getColor();
-    if (fg != null)
+    if (fg != null && hasContrast(fg, de.willuhn.jameica.gui.util.ThemeManager.getBackgroundRGB()))
       label.setForeground(getColor(fg));
+    else if (fg != null)
+      label.setForeground(de.willuhn.jameica.gui.util.ThemeManager.getForegroundRGB() == null ? null : getColor(de.willuhn.jameica.gui.util.ThemeManager.getForegroundRGB()));
 
     // Name und Beschreibung
     String name = a.getName();
@@ -269,10 +271,12 @@ public class DayRendererImpl implements DayRenderer
     label.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
     label.addMouseListener(createListener(a));
 
-    // Farbe des Textes.
+    // Farbe des Textes (nur bei ausreichendem Kontrast, sonst System-Vordergrund)
     RGB fg = a.getColor();
-    if (fg != null)
+    if (fg != null && hasContrast(fg, de.willuhn.jameica.gui.util.ThemeManager.getBackgroundRGB()))
       label.setForeground(getColor(fg));
+    else if (fg != null)
+      label.setForeground(getColor(de.willuhn.jameica.gui.util.ThemeManager.getForegroundRGB()));
 
     // Name und Beschreibung
     String name = a.getName();
@@ -333,8 +337,14 @@ public class DayRendererImpl implements DayRenderer
    * @param rgb der Farbcode.
    * @return das Farb-Objekt.
    */
+  private static int clamp(int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }
+  private static RGB shade(RGB rgb, int offset) { return new RGB(clamp(rgb.red + offset), clamp(rgb.green + offset), clamp(rgb.blue + offset)); }
+  private static double luminance(RGB rgb) { return 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue; }
+  private static boolean hasContrast(RGB fg, RGB bg) { return Math.abs(luminance(fg) - luminance(bg)) >= 60; }
+
   private Color getColor(RGB rgb)
   {
+    rgb = shade(rgb, 0); // clamp
     Color color = this.colorMap.get(rgb);
     if (color != null && !color.isDisposed())
       return color;

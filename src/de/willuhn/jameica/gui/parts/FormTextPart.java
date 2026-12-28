@@ -178,6 +178,24 @@ public class FormTextPart implements Part {
     hs.setActiveBackground(Color.BACKGROUND.getSWTColor());
     hs.setActiveForeground(Color.LINK_ACTIVE.getSWTColor());
     text.setHyperlinkSettings(hs);
+    // Link-/Textfarben bei Theme-Wechsel neu setzen
+    final de.willuhn.jameica.gui.util.ThemeManager.ThemeListener fl = new de.willuhn.jameica.gui.util.ThemeManager.ThemeListener() {
+      public void themeChanged(boolean darkMode) {
+        if (text.isDisposed()) return;
+        hs.setBackground(Color.BACKGROUND.getSWTColor());
+        hs.setForeground(Color.LINK.getSWTColor());
+        hs.setActiveBackground(Color.BACKGROUND.getSWTColor());
+        hs.setActiveForeground(Color.LINK_ACTIVE.getSWTColor());
+        text.setColor("header", Color.COMMENT.getSWTColor());
+        text.setColor("error", Color.ERROR.getSWTColor());
+        text.setColor("success", Color.SUCCESS.getSWTColor());
+        text.redraw();
+      }
+    };
+    de.willuhn.jameica.gui.util.ThemeManager.addThemeListener(fl);
+    text.addDisposeListener(new org.eclipse.swt.events.DisposeListener() {
+      public void widgetDisposed(org.eclipse.swt.events.DisposeEvent e) { de.willuhn.jameica.gui.util.ThemeManager.removeThemeListener(fl); }
+    });
 
     text.setFont(Font.DEFAULT.getSWTFont());
 

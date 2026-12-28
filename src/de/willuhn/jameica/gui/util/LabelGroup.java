@@ -55,6 +55,8 @@ public class LabelGroup extends Container
 		if (name != null)
   		group.setText(name);
 		group.setFont(Font.H2.getSWTFont());
+		group.setForeground(Color.FOREGROUND.getSWTColor());
+		group.setBackground(Color.BACKGROUND.getSWTColor());
 		GridLayout layout = new GridLayout(2, false);
 		group.setLayout(layout);
 

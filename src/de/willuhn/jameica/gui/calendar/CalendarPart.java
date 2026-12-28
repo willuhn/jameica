@@ -37,6 +37,7 @@ import org.eclipse.swt.widgets.Label;
 import de.willuhn.jameica.gui.GUI;
 import de.willuhn.jameica.gui.Part;
 import de.willuhn.jameica.gui.util.SWTUtil;
+import de.willuhn.jameica.gui.util.ThemeManager;
 import de.willuhn.jameica.system.Application;
 import de.willuhn.jameica.util.DateUtil;
 import de.willuhn.logging.Logger;
@@ -187,6 +188,12 @@ public class CalendarPart implements Part
 
     // Und einmal laden bitte ;)
     refresh();
+    // Bei System-Theme-Wechsel Kalender neu rendern (kein View-Rebind noetig)
+    ThemeManager.addThemeListener(new ThemeManager.ThemeListener() {
+      public void themeChanged(boolean darkMode) {
+        if (!parent.isDisposed()) refresh();
+      }
+    });
   }
 
   /**

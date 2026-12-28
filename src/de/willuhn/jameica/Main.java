@@ -75,6 +75,12 @@ public class Main {
    */
   public static void main(final String[] args) throws Throwable
   {
+    // SWT muss vor dem ersten Display-Erzeugen wissen, dass es das
+    // System-Theme (z. B. macOS Dark Mode) verwenden soll. Ohne diese
+    // Property bleibt SWT auf Cocoa im Light-Appearance: Systemfarben
+    // sind dann hell, waehrend native Controls dunkel zeichnen.
+    if (System.getProperty("org.eclipse.swt.display.useSystemTheme") == null)
+      System.setProperty("org.eclipse.swt.display.useSystemTheme", "true");
     Application.newInstance(new StartupParams(args));
   }
 }

@@ -13,6 +13,8 @@ import java.rmi.RemoteException;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.ControlAdapter;
+import org.eclipse.swt.events.DisposeEvent;
+import org.eclipse.swt.events.DisposeListener;
 import org.eclipse.swt.events.ControlEvent;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -250,7 +252,22 @@ public abstract class Container
 
 		final Label label = GUI.getStyleFactory().createLabel(comp,SWT.NONE);
 		label.setFont(Font.H2.getSWTFont());
+		label.setForeground(Color.FOREGROUND.getSWTColor());
+		label.setBackground(Color.BACKGROUND.getSWTColor());
 		label.setText(text);
+		// Farbe bei Theme-Wechsel selbst neu setzen (nicht nur ueber Shell-Rekursion)
+		final ThemeManager.ThemeListener hl = new ThemeManager.ThemeListener() {
+			public void themeChanged(boolean darkMode) {
+				if (label.isDisposed()) return;
+				label.setForeground(Color.FOREGROUND.getSWTColor());
+				label.setBackground(Color.BACKGROUND.getSWTColor());
+				label.redraw();
+			}
+		};
+		ThemeManager.addThemeListener(hl);
+		label.addDisposeListener(new DisposeListener() {
+			public void widgetDisposed(DisposeEvent e) { ThemeManager.removeThemeListener(hl); }
+		});
 		label.setLayoutData(new GridData(GridData.HORIZONTAL_ALIGN_BEGINNING));
 		
 		final Label line = GUI.getStyleFactory().createLabel(comp,SWT.SEPARATOR | SWT.HORIZONTAL);

@@ -47,6 +47,7 @@ import de.willuhn.jameica.gui.parts.Panel;
 import de.willuhn.jameica.gui.style.StyleFactory;
 import de.willuhn.jameica.gui.style.StyleFactoryDefaultImpl;
 import de.willuhn.jameica.gui.util.SWTUtil;
+import de.willuhn.jameica.gui.util.ThemeManager;
 import de.willuhn.jameica.messaging.Message;
 import de.willuhn.jameica.messaging.MessageConsumer;
 import de.willuhn.jameica.messaging.MessagingQueue;
@@ -172,6 +173,10 @@ public class GUI implements ApplicationController
       getShell().setData("systemshell",Boolean.TRUE); // BUGZILLA 937
       getShell().setLayout(SWTUtil.createGrid(1, false));
       getShell().setLayoutData(new GridData(GridData.FILL_BOTH));
+      ThemeManager.addThemeListener(new ThemeManager.ThemeListener() {
+        public void themeChanged(boolean darkMode) { applyThemeToShell(); }
+      });
+      applyThemeToShell();
       
       String icon = Customizing.SETTINGS.getString("application.icon",null);
       if (icon != null)
@@ -753,6 +758,8 @@ public class GUI implements ApplicationController
         {
           Application.getMessagingFactory().getMessagingQueue("jameica.gui.view.bind").sendSyncMessage(new QueryMessage(gui.currentView));
           gui.currentView.bind();
+          // Neu erzeugte Controls (Composites/Labels/Tables) erhalten die aktuelle Theme-Palette
+          applyThemeToShell();
 
           if (gui.currentView instanceof Extendable)
           {
@@ -954,6 +961,107 @@ public class GUI implements ApplicationController
     });
   }
 
+  /** Wendet die Theme-Palette auf Composites/Labels/Tables an (native Controls wie Button/Text/Combo bleiben unveraendert). */
+  /** Wendet die Theme-Palette auf ALLE Shells (Hauptfenster + Dialoge) an. */
+  public static void applyThemeToShell()
+  {
+    try {
+      applyThemeToAllShells();
+      // Zweiter Durchlauf: einige Parts erzeugen Controls per asyncExec erst nach dem ersten Durchlauf
+      try {
+        GUI.getDisplay().timerExec(150, new Runnable() {
+          public void run() { applyThemeToAllShells(); }
+        });
+      } catch (Exception ignored) { }
+      Logger.info("applied theme to shells (dark=" + ThemeManager.isDarkMode() + ")");
+    } catch (Exception ignored) { }
+  }
+  private static void applyThemeToAllShells()
+  {
+    try {
+      for (org.eclipse.swt.widgets.Shell s : GUI.getDisplay().getShells()) {
+        if (s == null || s.isDisposed()) continue;
+        applyThemeRecursive(s);
+        s.layout(true, true);
+        s.redraw();
+      }
+    } catch (Exception ignored) { }
+  }
+  private static void applyThemeRecursive(org.eclipse.swt.widgets.Control c)
+  {
+    if (c == null || c.isDisposed()) return;
+    try {
+      if (c instanceof org.eclipse.swt.widgets.Table) {
+        org.eclipse.swt.widgets.Table t = (org.eclipse.swt.widgets.Table) c;
+        t.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        t.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+        t.setHeaderBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        t.setHeaderForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+        for (org.eclipse.swt.widgets.TableItem item : t.getItems()) {
+          for (int i = 0; i < t.getColumnCount(); i++) item.setForeground(i, null);
+          item.setForeground(null);
+        }
+        t.redraw();
+      } else if (c instanceof org.eclipse.swt.widgets.Text || c instanceof org.eclipse.swt.widgets.Combo || c instanceof org.eclipse.swt.widgets.Spinner) {
+        // Eingabefelder: abgesetzte Fuellung, native Border bleibt
+        c.setBackground(new org.eclipse.swt.graphics.Color(GUI.getDisplay(), de.willuhn.jameica.gui.util.ThemeManager.getInputBackgroundRGB()));
+        c.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+      } else if (c instanceof org.eclipse.swt.widgets.Tree) {
+        // Hintergrund + Item-Vordergrund auf die Palette (Item-Farben werden beim Erzeugen gesetzt und bleiben sonst im alten Theme)
+        c.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        org.eclipse.swt.widgets.TreeItem[] stack = ((org.eclipse.swt.widgets.Tree) c).getItems();
+        while (stack.length > 0) {
+          org.eclipse.swt.widgets.TreeItem[] next = new org.eclipse.swt.widgets.TreeItem[0];
+          java.util.List<org.eclipse.swt.widgets.TreeItem> q = new java.util.ArrayList<org.eclipse.swt.widgets.TreeItem>();
+          for (org.eclipse.swt.widgets.TreeItem item : stack) {
+            if (!item.isDisposed()) {
+              item.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+              for (org.eclipse.swt.widgets.TreeItem child : item.getItems()) q.add(child);
+            }
+          }
+          stack = q.toArray(new org.eclipse.swt.widgets.TreeItem[0]);
+        }
+      } else if (c instanceof org.eclipse.swt.custom.CLabel) {
+        c.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        c.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+      } else if (c instanceof org.eclipse.swt.widgets.Label) {
+        c.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        c.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+      } else if (c instanceof org.eclipse.swt.widgets.Canvas) {
+        // z. B. TitlePart: Hintergrund wurde beim Erzeugen gesetzt und bleibt sonst im alten Theme
+        c.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        c.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+      } else if (c instanceof org.eclipse.swt.widgets.Composite) {
+        // INHERIT_FORCE wuerde die explizite Farbe ignorieren
+        ((org.eclipse.swt.widgets.Composite) c).setBackgroundMode(SWT.INHERIT_NONE);
+        c.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+      }
+      c.redraw();
+      if (c instanceof org.eclipse.swt.custom.ScrolledComposite) {
+        try {
+          org.eclipse.swt.widgets.Control content = ((org.eclipse.swt.custom.ScrolledComposite) c).getContent();
+          if (content != null && !content.isDisposed()) applyThemeRecursive(content);
+        } catch (Exception ignored) { }
+      }
+      if (c instanceof org.eclipse.swt.widgets.TabFolder) {
+        // Tab-Aufschriften: TabItem hat keine eigene Farb-API, TabFolder.setForeground() steuert sie
+        c.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+        // Tab-Seiten tauchen nicht in getChildren() auf
+        for (org.eclipse.swt.widgets.TabItem ti : ((org.eclipse.swt.widgets.TabFolder) c).getItems()) {
+          try {
+            org.eclipse.swt.widgets.Control tc = ti.getControl();
+            if (tc != null && !tc.isDisposed()) applyThemeRecursive(tc);
+          } catch (Exception ignored) { }
+        }
+      }
+      if (c instanceof org.eclipse.swt.widgets.Composite) {
+        for (org.eclipse.swt.widgets.Control child : ((org.eclipse.swt.widgets.Composite) c).getChildren()) {
+          try { applyThemeRecursive(child); } catch (Exception ignored) { }
+        }
+      }
+    } catch (Exception ignored) { }
+  }
+
   /**
    * Main-Loop
    */
@@ -967,6 +1075,7 @@ public class GUI implements ApplicationController
       try
       {
         if (!display.readAndDispatch()) display.sleep();
+        ThemeManager.checkForThemeChange();
       }
       catch (IllegalArgumentException e)
       {

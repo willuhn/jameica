@@ -46,6 +46,20 @@ public class ButtonArea implements Part
     Composite comp = new Composite(parent, SWT.NONE);
     comp.setLayout(layout);
     comp.setLayoutData(new GridData(this.alignment));
+    comp.setBackgroundMode(SWT.INHERIT_NONE);
+    comp.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    // Hintergrund bei Theme-Wechsel selbst neu setzen
+    final de.willuhn.jameica.gui.util.ThemeManager.ThemeListener bl = new de.willuhn.jameica.gui.util.ThemeManager.ThemeListener() {
+      public void themeChanged(boolean darkMode) {
+        if (comp.isDisposed()) return;
+        comp.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+        comp.redraw();
+      }
+    };
+    de.willuhn.jameica.gui.util.ThemeManager.addThemeListener(bl);
+    comp.addDisposeListener(new org.eclipse.swt.events.DisposeListener() {
+      public void widgetDisposed(org.eclipse.swt.events.DisposeEvent e) { de.willuhn.jameica.gui.util.ThemeManager.removeThemeListener(bl); }
+    });
     
     for (Button b:this.buttons)
     {
