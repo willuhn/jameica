@@ -971,14 +971,34 @@ public class GUI implements ApplicationController
   {
     if (control == null || control.isDisposed())
       return;
-    org.eclipse.swt.widgets.Display display = control.getDisplay();
-    // Native Controls (Table, Tree, Text, ...) mit unveraendertem
-    // SWT-Systemhintergrund zeigen auf macOS nach einem Theme-Wechsel
-    // die stale Farbe. Nur diese explizit auf das aktuelle Theme setzen.
-    if (display != null && control.getBackground() == display.getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_BACKGROUND))
+    // Controls, deren Hintergrundhelligkeit nicht zum aktuellen
+    // Theme passt (stale SWT-Systemfarbe oder explizit gesetzte
+    // alte Theme-Farbe), auf das aktuelle Theme zuruecksetzen.
+    // Bewusst nur fuer Container und native Listen-/Eingabe-Controls,
+    // damit Buttons, Bilder etc. mit eigenen Farben unangetastet bleiben.
+    boolean themeable = control instanceof org.eclipse.swt.widgets.Composite
+        || control instanceof org.eclipse.swt.widgets.Table
+        || control instanceof org.eclipse.swt.widgets.Tree
+        || control instanceof org.eclipse.swt.widgets.Text
+        || control instanceof org.eclipse.swt.widgets.Combo
+        || control instanceof org.eclipse.swt.widgets.List;
+    if (themeable && !control.isDisposed())
     {
-      control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
-      control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+      try
+      {
+        org.eclipse.swt.graphics.RGB bg = control.getBackground().getRGB();
+        int brightness = (bg.red + bg.green + bg.blue) / 3;
+        boolean dark = de.willuhn.jameica.gui.util.ThemeManager.isDarkMode();
+        if ((dark && brightness >= 128) || (!dark && brightness < 128))
+        {
+          control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+          control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+        }
+      }
+      catch (Exception e)
+      {
+        // Einige Controls (zB CTabFolder) liefern keinen Hintergrund.
+      }
     }
     if (control instanceof org.eclipse.swt.widgets.ExpandBar)
     {
