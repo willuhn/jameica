@@ -13,6 +13,7 @@ import java.util.HashMap;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.RGB;
+import org.eclipse.swt.widgets.Display;
 
 import de.willuhn.jameica.gui.GUI;
 import de.willuhn.jameica.system.Settings;
@@ -113,6 +114,46 @@ public class Color {
 	private RGB value;
 	private RGB defaultValue;
 	private static Settings settings = new Settings(Color.class);
+  private static Boolean lastKnownDarkMode = null;
+
+  /**
+   * Erkennt einen Theme-Wechsel waehrend der Laufzeit und invalidiert
+   * dann alle gecachten Farbwerte, damit neue Ansichten sofort die
+   * Farben des aktuellen System-Themes verwenden.
+   */
+  private static void checkThemeChange()
+  {
+    boolean dark = ThemeManager.isDarkMode();
+    if (lastKnownDarkMode != null && lastKnownDarkMode.booleanValue() == dark)
+      return;
+    boolean first = lastKnownDarkMode == null;
+    lastKnownDarkMode = dark;
+    if (first)
+      return;
+    // Defaults aus den aktuellen Systemfarben neu ableiten
+    Display display = GUI.getDisplay();
+    if (display == null || display.isDisposed())
+      return;
+    WIDGET_BG.defaultValue = display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
+    WIDGET_FG.defaultValue = display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB();
+    BACKGROUND.defaultValue = WIDGET_BG.defaultValue;
+    FOREGROUND.defaultValue = WIDGET_FG.defaultValue;
+    WHITE.defaultValue = display.getSystemColor(SWT.COLOR_WHITE).getRGB();
+    BLACK.defaultValue = display.getSystemColor(SWT.COLOR_BLACK).getRGB();
+    BORDER.defaultValue = getBorderColor();
+    COMMENT.defaultValue = getCommentColor();
+    ERROR.defaultValue = getErrorColor();
+    SUCCESS.defaultValue = getSuccessColor();
+    LINK.defaultValue = getLinkColor();
+    LINK_ACTIVE.defaultValue = getLinkActiveColor();
+    MANDATORY_BG.defaultValue = getMandatoryBgColor();
+    TOOLTIP_BG.defaultValue = getTooltipBgColor();
+    Color[] all = {WIDGET_BG, WIDGET_FG, BACKGROUND, FOREGROUND, WHITE, BLACK,
+        BORDER, COMMENT, ERROR, SUCCESS, LINK, LINK_ACTIVE, MANDATORY_BG, TOOLTIP_BG};
+    for (Color c : all)
+      c.value = null;
+    colorCache.clear();
+  }
   
   /**
    * Errechnet einen Farbton, der sich genau zwischen beiden Farben befindet,
@@ -277,6 +318,7 @@ public class Color {
 
   public final org.eclipse.swt.graphics.Color getSWTColor()
 	{
+    checkThemeChange();
 		if (value == null)
     {
       RGB stored = name != null ? settings.getRGB(name,defaultValue) : defaultValue;

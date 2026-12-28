@@ -22,17 +22,14 @@ import de.willuhn.jameica.gui.GUI;
 public class ThemeManager
 {
   private static boolean darkMode = false;
-  private static boolean initialized = false;
-  
+
   /**
-   * Initialisiert den ThemeManager.
-   * Erkennt das System-Theme basierend auf der Helligkeit der SWT-Systemfarben.
+   * Erkennt das aktuelle System-Theme live (nicht nur einmalig beim Start),
+   * basierend auf der Helligkeit der SWT-Systemfarben. So werden auch
+   * Theme-Wechsel waehrend der Laufzeit erkannt.
    */
   public static void initialize()
   {
-    if (initialized)
-      return;
-    
     Display display = GUI.getDisplay();
     if (display != null && !display.isDisposed())
       {
@@ -47,11 +44,10 @@ public class ThemeManager
         darkMode = brightness < 128;
         }
       }
-    initialized = true;
   }
-  
+
   /**
-   * @return true wenn Dark Mode aktiv ist.
+   * @return true wenn Dark Mode aktiv ist (live vom System abgefragt).
    */
   public static boolean isDarkMode()
   {
