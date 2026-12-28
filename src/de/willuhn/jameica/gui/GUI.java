@@ -1022,6 +1022,11 @@ public class GUI implements ApplicationController
             // erzeugte Composites ohne expliziten Hintergrund
             // das neue Theme erhalten.
             refreshWidgets(shell);
+            // Hilfe/Navigation noch einmal aktualisieren: Beim ersten
+            // Aufruf kann der Farb-Cache noch nicht umgestellt sein
+            // (macOS-Theme-Cache), danach ist Color.BACKGROUND aktuell.
+            if (help != null) help.refreshTheme();
+            if (navi != null) navi.refreshTheme();
           }
           lastDarkMode = dark;
         }
