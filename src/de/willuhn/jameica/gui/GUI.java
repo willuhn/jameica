@@ -1010,11 +1010,13 @@ public class GUI implements ApplicationController
           }
           else
           {
-            // Light Mode: Buttons gar nicht anfassen. Nach dem Rebind
-            // sind sie frisch nativ und hell. Explizite Farben auf
-            // nativen macOS-PUSH-Buttons zeichnen die Flaeche schwarz
-            // (statt weiss) bzw. hinterlassen eine schwarze Umrandung.
-            // Nur das unten folgende redraw() sorgt fuer Aktualisierung.
+            // Light Mode: explizit weiss/schwarz setzen (eigene
+            // Color-Objekte, unabhaengig vom Color.BACKGROUND-Zustand).
+            // Die StyleFactory kann beim Rebind noch mit stale
+            // Dark-Cache dunkle Farben gesetzt haben, und die
+            // SWT-Systemfarbe ist auf macOS nach einem Wechsel stale.
+            control.setBackground(new org.eclipse.swt.graphics.Color(org.eclipse.swt.widgets.Display.getDefault(), new org.eclipse.swt.graphics.RGB(255, 255, 255)));
+            control.setForeground(new org.eclipse.swt.graphics.Color(org.eclipse.swt.widgets.Display.getDefault(), new org.eclipse.swt.graphics.RGB(0, 0, 0)));
           }
         }
         else if ((dark && brightness >= 128) || (!dark && brightness < 128))
