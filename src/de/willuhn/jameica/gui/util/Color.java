@@ -142,83 +142,94 @@ public class Color {
   
   /**
    * Liefert die Border-Farbe abhaengig vom Theme.
+   * Wird aus der Hintergrundfarbe abgeleitet.
    * @return die Border-Farbe.
    */
   private static RGB getBorderColor()
   {
     ThemeManager.initialize();
     RGB bg = BACKGROUND.getSWTColor().getRGB();
-    return ThemeManager.isDarkMode() ? ThemeManager.lighten(bg, 30) : new RGB(0, 0, 0);
+    return ThemeManager.isDarkMode() ? ThemeManager.lighten(bg, 30) : ThemeManager.darken(bg, 20);
   }
   
   /**
    * Liefert die Error-Farbe abhaengig vom Theme.
+   * Wird aus einer Basisfarbe abgeleitet und an das Theme angepasst.
    * @return die Error-Farbe.
    */
   private static RGB getErrorColor()
   {
     ThemeManager.initialize();
-    return ThemeManager.isDarkMode() ? new RGB(255, 100, 100) : new RGB(250, 10, 10);
+    if (ThemeManager.isDarkMode())
+      return ThemeManager.lighten(new RGB(200, 50, 50), 20);
+    return new RGB(200, 50, 50);
   }
   
   /**
    * Liefert die Success-Farbe abhaengig vom Theme.
+   * Wird aus einer Basisfarbe abgeleitet und an das Theme angepasst.
    * @return die Success-Farbe.
    */
   private static RGB getSuccessColor()
   {
     ThemeManager.initialize();
-    return ThemeManager.isDarkMode() ? new RGB(100, 200, 100) : new RGB(0, 130, 32);
+    if (ThemeManager.isDarkMode())
+      return ThemeManager.lighten(new RGB(50, 150, 50), 20);
+    return new RGB(50, 150, 50);
   }
   
   /**
    * Liefert die Link-Farbe abhaengig vom Theme.
+   * Wird aus einer Basisfarbe abgeleitet und an das Theme angepasst.
    * @return die Link-Farbe.
    */
   private static RGB getLinkColor()
   {
     ThemeManager.initialize();
-    return ThemeManager.isDarkMode() ? new RGB(100, 150, 255) : new RGB(0, 0, 100);
+    if (ThemeManager.isDarkMode())
+      return ThemeManager.lighten(new RGB(50, 100, 200), 30);
+    return new RGB(50, 100, 200);
   }
   
   /**
    * Liefert die aktive Link-Farbe abhaengig vom Theme.
+   * Wird aus einer Basisfarbe abgeleitet und an das Theme angepasst.
    * @return die aktive Link-Farbe.
    */
   private static RGB getLinkActiveColor()
   {
     ThemeManager.initialize();
-    return ThemeManager.isDarkMode() ? new RGB(150, 180, 255) : new RGB(0, 0, 200);
+    if (ThemeManager.isDarkMode())
+      return ThemeManager.lighten(new RGB(50, 100, 200), 40);
+    return new RGB(50, 100, 200);
   }
   
   /**
    * Liefert die Mandatory-BG-Farbe abhaengig vom Theme.
+   * Wird aus der Hintergrundfarbe abgeleitet.
    * @return die Mandatory-BG-Farbe.
    */
   private static RGB getMandatoryBgColor()
   {
     ThemeManager.initialize();
+    RGB bg = BACKGROUND.getSWTColor().getRGB();
     if (ThemeManager.isDarkMode())
-      {
-      RGB bg = BACKGROUND.getSWTColor().getRGB();
       return ThemeManager.lighten(bg, 20);
-      }
-    return new RGB(255, 240, 220);
+    return ThemeManager.lighten(bg, 10);
   }
   
   /**
    * Liefert die Tooltip-BG-Farbe abhaengig vom Theme.
+   * Wird aus der Hintergrundfarbe abgeleitet.
    * @return die Tooltip-BG-Farbe.
    */
   private static RGB getTooltipBgColor()
   {
     ThemeManager.initialize();
+    RGB bg = BACKGROUND.getSWTColor().getRGB();
     if (ThemeManager.isDarkMode())
-      {
-      RGB bg = BACKGROUND.getSWTColor().getRGB();
       return ThemeManager.lighten(bg, 15);
-      }
-    return new RGB(239, 230, 159);
+    return ThemeManager.lighten(bg, 5);
   }
   
   /**

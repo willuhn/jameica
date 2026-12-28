@@ -26,6 +26,7 @@ public class ThemeManager
   
   /**
    * Initialisiert den ThemeManager.
+   * Erkennt das System-Theme basierend auf der Helligkeit der SWT-Systemfarben.
    */
   public static void initialize()
   {
@@ -33,14 +34,18 @@ public class ThemeManager
       return;
     
     Display display = GUI.getDisplay();
-    if (display != null)
+    if (display != null && !display.isDisposed())
       {
       // Pruefe ob das System im Dark Mode ist
       // SWT COLOR_WIDGET_BACKGROUND ist hell bei light theme, dunkel bei dark theme
-      RGB bg = display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
-      // Berechne Helligkeit: (R + G + B) / 3
-      int brightness = (bg.red + bg.green + bg.blue) / 3;
-      darkMode = brightness < 128;
+      org.eclipse.swt.graphics.Color bgColor = display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND);
+      if (bgColor != null)
+        {
+        RGB bg = bgColor.getRGB();
+        // Berechne Helligkeit: (R + G + B) / 3
+        int brightness = (bg.red + bg.green + bg.blue) / 3;
+        darkMode = brightness < 128;
+        }
       }
     initialized = true;
   }
