@@ -91,6 +91,8 @@ public class StyleFactoryDefaultImpl implements StyleFactory
   public Table createTable(Composite parent, int style)
   {
     Table t = new Table(parent, SWT.BORDER | style);
+    t.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    t.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
     t.setFont(Font.DEFAULT.getSWTFont());
     return t;
   }

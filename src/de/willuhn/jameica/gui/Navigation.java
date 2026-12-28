@@ -137,6 +137,8 @@ public class Navigation implements Part
     
     // Tree erzeugen
     this.mainTree = new Tree(comp, SWT.NONE);
+    this.mainTree.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    this.mainTree.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
     this.mainTree.setLayoutData(new GridData(GridData.FILL_BOTH));
     
     // Listener fuer alle Events
@@ -648,6 +650,11 @@ public class Navigation implements Part
    */
   public void refreshTheme()
   {
+    if (this.mainTree != null && !this.mainTree.isDisposed())
+    {
+      this.mainTree.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+      this.mainTree.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    }
     for (TreeItem ti : this.itemLookup.values())
     {
       if (ti == null || ti.isDisposed())
