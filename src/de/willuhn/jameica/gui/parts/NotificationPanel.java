@@ -46,17 +46,17 @@ public class NotificationPanel implements Part, MessageConsumer
     /**
      * Erfolgsmeldung.
      */
-    SUCCESS("ok.png",de.willuhn.jameica.gui.util.Color.SUCCESS.getSWTColor(),de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor()),
+    SUCCESS("ok.png",de.willuhn.jameica.gui.util.Color.SUCCESS,de.willuhn.jameica.gui.util.Color.FOREGROUND),
     
     /**
      * Fehler.
      */
-    ERROR("dialog-error.png",de.willuhn.jameica.gui.util.Color.ERROR.getSWTColor(),de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor()),
+    ERROR("dialog-error.png",de.willuhn.jameica.gui.util.Color.ERROR,de.willuhn.jameica.gui.util.Color.FOREGROUND),
     
     /**
      * Hinweis-Meldung.
      */
-    INFO("gtk-info.png",de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor(),de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor()),
+    INFO("gtk-info.png",de.willuhn.jameica.gui.util.Color.BACKGROUND,de.willuhn.jameica.gui.util.Color.FOREGROUND),
     
     /**
      * Unsichtbar.
