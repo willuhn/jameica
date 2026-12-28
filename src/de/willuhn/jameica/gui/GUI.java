@@ -1010,8 +1010,11 @@ public class GUI implements ApplicationController
           }
           else
           {
-            control.setBackground(org.eclipse.swt.widgets.Display.getDefault().getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_BACKGROUND));
-            control.setForeground(org.eclipse.swt.widgets.Display.getDefault().getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_FOREGROUND));
+            // Color.BACKGROUND/FOREGROUND sind nach einem Wechsel
+            // synthetisch (weiss/schwarz) - die SWT-Systemfarbe waere
+            // auf macOS noch stale (dunkler Grauton).
+            control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+            control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
           }
         }
         else if ((dark && brightness >= 128) || (!dark && brightness < 128))
