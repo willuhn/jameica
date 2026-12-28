@@ -25,6 +25,23 @@ import de.willuhn.jameica.gui.util.Font;
 public class StyleFactoryDefaultImpl implements StyleFactory
 {
 
+  private static org.eclipse.swt.graphics.Color lightBg = null;
+  private static org.eclipse.swt.graphics.Color lightFg = null;
+
+  private static org.eclipse.swt.graphics.Color getLightBg()
+  {
+    if (lightBg == null || lightBg.isDisposed())
+      lightBg = new org.eclipse.swt.graphics.Color(de.willuhn.jameica.gui.GUI.getDisplay(), new org.eclipse.swt.graphics.RGB(255, 255, 255));
+    return lightBg;
+  }
+
+  private static org.eclipse.swt.graphics.Color getLightFg()
+  {
+    if (lightFg == null || lightFg.isDisposed())
+      lightFg = new org.eclipse.swt.graphics.Color(de.willuhn.jameica.gui.GUI.getDisplay(), new org.eclipse.swt.graphics.RGB(0, 0, 0));
+    return lightFg;
+  }
+
   /**
    * @see de.willuhn.jameica.gui.style.StyleFactory#createButton(org.eclipse.swt.widgets.Composite)
    */
@@ -32,13 +49,18 @@ public class StyleFactoryDefaultImpl implements StyleFactory
   {
     Button button = new Button(parent,SWT.PUSH);
     button.setFont(Font.DEFAULT.getSWTFont());
-    // Nur im Dark Mode explizit einfärben: Auf nativen macOS-Buttons
-    // erzeugt ein expliziter Hintergrund im Light Mode eine schwarze
-    // Umrandung. Im Light Mode greift die native Darstellung.
+    // Immer explizit einfärben: Im Dark Mode Theme-Farben, im
+    // Light Mode explizit weiss/schwarz - sonst haben neu erzeugte
+    // Buttons (zB nach Navigation zurueck) eine graue native Kante.
     if (de.willuhn.jameica.gui.util.ThemeManager.isDarkMode())
     {
       button.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
       button.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    }
+    else
+    {
+      button.setBackground(getLightBg());
+      button.setForeground(getLightFg());
     }
     return button;
   }
@@ -54,6 +76,11 @@ public class StyleFactoryDefaultImpl implements StyleFactory
     {
       check.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
       check.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    }
+    else
+    {
+      check.setBackground(getLightBg());
+      check.setForeground(getLightFg());
     }
     return check;
   }
