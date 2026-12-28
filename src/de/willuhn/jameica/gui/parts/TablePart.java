@@ -538,6 +538,8 @@ public class TablePart extends AbstractTablePart
       comp.dispose();
 
     comp = new Composite(parent,SWT.NONE);
+    comp.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    comp.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
     GridData gridData = new GridData(GridData.FILL_VERTICAL | GridData.FILL_HORIZONTAL);
     comp.setLayoutData(gridData);
 

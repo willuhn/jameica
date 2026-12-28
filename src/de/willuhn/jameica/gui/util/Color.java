@@ -110,6 +110,33 @@ public class Color {
    */
   public final static Color TOOLTIP_BG = new Color("color.tooltip.bg", getTooltipBgColor());
 
+  // Initiale Defaults synthetisch normalisieren: Die SWT-Systemfarbe
+  // ist auf macOS im Light Mode ein Grauton (zB 242) statt weiss.
+  // Beim Start soll hell also schon weiss/schwarz sein, nicht erst
+  // nach dem ersten Theme-Wechsel.
+  static
+  {
+    try
+    {
+      if (ThemeManager.isDarkMode())
+      {
+        WIDGET_BG.defaultValue = new RGB(45, 45, 45);
+        WIDGET_FG.defaultValue = new RGB(235, 235, 235);
+      }
+      else
+      {
+        WIDGET_BG.defaultValue = new RGB(255, 255, 255);
+        WIDGET_FG.defaultValue = new RGB(0, 0, 0);
+      }
+      BACKGROUND.defaultValue = WIDGET_BG.defaultValue;
+      FOREGROUND.defaultValue = WIDGET_FG.defaultValue;
+    }
+    catch (Exception e)
+    {
+      // Display noch nicht verfuegbar: Systemfarben behalten.
+    }
+  }
+
   private String name;
 	private RGB value;
 	private RGB defaultValue;
