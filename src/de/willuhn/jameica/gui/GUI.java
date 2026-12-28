@@ -981,7 +981,8 @@ public class GUI implements ApplicationController
         || control instanceof org.eclipse.swt.widgets.Tree
         || control instanceof org.eclipse.swt.widgets.Text
         || control instanceof org.eclipse.swt.widgets.Combo
-        || control instanceof org.eclipse.swt.widgets.List;
+        || control instanceof org.eclipse.swt.widgets.List
+        || control instanceof org.eclipse.swt.widgets.Button;
     if (themeable && !control.isDisposed())
     {
       try
