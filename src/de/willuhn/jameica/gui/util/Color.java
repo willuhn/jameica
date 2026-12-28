@@ -130,6 +130,7 @@ public class Color {
     lastKnownDarkMode = dark;
     if (first)
       return;
+    de.willuhn.logging.Logger.info("Color theme flip to " + (dark ? "dark" : "light") + " mode");
     // Defaults aus den aktuellen Systemfarben neu ableiten
     Display display = GUI.getDisplay();
     if (display == null || display.isDisposed())
