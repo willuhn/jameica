@@ -176,15 +176,14 @@ public class Color {
 		}
 		if (value == null) value = name != null ? settings.getRGB(name, defaultValue) : defaultValue;
 		return value;
-	}
-  /** Gibt alle gecachten SWT-Farben frei (z. B. nach Theme-Wechsel). */
+	}  /** Entfernt den Cache (z. B. nach Theme-Wechsel).
+   *  Die gecachten Color-Objekte werden bewusst NICHT disposed: Sie sind
+   *  geteilt und koennen noch von Controls referenziert werden. Ein dispose()
+   *  wuerde diese Controls auf die native (falsche) Farbe zurueckfallen lassen. */
   public static void invalidateCache()
-	{
-		for (org.eclipse.swt.graphics.Color c : colorCache.values()) {
-			if (c != null && !c.isDisposed()) c.dispose();
-		}
-		colorCache.clear();
-	}
+  {
+    colorCache.clear();
+  }
 	
 	/**
 	 * Liefert das zugehoerige SWT-Color-Objekt.

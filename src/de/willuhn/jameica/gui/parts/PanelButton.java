@@ -105,7 +105,7 @@ public class PanelButton implements Part
     gd.widthHint  = this.width;
     gd.heightHint = this.height;
     this.canvas = new Canvas(parent,SWT.NONE);
-    this.canvas.setBackground(GUI.getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
+    this.canvas.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
     this.canvas.setLayoutData(gd);
 
     if (this.tooltip != null)

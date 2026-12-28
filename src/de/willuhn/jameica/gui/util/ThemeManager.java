@@ -66,7 +66,7 @@ public class ThemeManager {
   public static RGB getBackgroundRGB() { return isDarkMode() ? new RGB(45,45,45) : new RGB(255,255,255); }
   public static RGB getForegroundRGB() { return isDarkMode() ? new RGB(235,235,235) : new RGB(0,0,0); }
   /** Eingabefelder leicht vom Grund absetzen, damit sie nicht in der Flaeche verschwinden. */
-  public static RGB getInputBackgroundRGB() { return isDarkMode() ? new RGB(65,65,65) : new RGB(242,242,242); }
+  public static RGB getInputBackgroundRGB() { return isDarkMode() ? new RGB(65,65,65) : new RGB(255,255,255); }
   /** Abgeleitete Rahmenfarbe: Vordergrund mit Hintergrund gemischt (sichtbar in beiden Modi). */
   public static RGB getBorderRGB() {
     RGB bg = getBackgroundRGB(), fg = getForegroundRGB();

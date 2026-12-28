@@ -74,6 +74,7 @@ public class TabGroup extends Container
       parent.setData(name,item);
     }
 
+    parent.setForeground(Color.FOREGROUND.getSWTColor());
     this.composite = new Composite(parent,SWT.NONE);
     this.composite.setFont(Font.H2.getSWTFont());
     this.composite.setForeground(Color.FOREGROUND.getSWTColor());
