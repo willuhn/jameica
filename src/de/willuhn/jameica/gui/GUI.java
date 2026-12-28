@@ -994,7 +994,11 @@ public class GUI implements ApplicationController
         org.eclipse.swt.graphics.RGB bg = control.getBackground().getRGB();
         int brightness = (bg.red + bg.green + bg.blue) / 3;
         boolean dark = de.willuhn.jameica.gui.util.ThemeManager.isDarkMode();
-        if ((dark && brightness >= 128) || (!dark && brightness < 128))
+        // Buttons immer zurücksetzen: native macOS-Buttons melden oft
+        // eine Helligkeit, die nicht zum Theme passt (oder gar keine),
+        // behalten sonst aber das alte Aussehen.
+        if (control instanceof org.eclipse.swt.widgets.Button
+            || (dark && brightness >= 128) || (!dark && brightness < 128))
         {
           control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
           control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
@@ -1018,6 +1022,15 @@ public class GUI implements ApplicationController
           if (itemControl != null)
             refreshWidgets(itemControl);
         }
+      }
+    }
+    if (control instanceof org.eclipse.swt.widgets.TabFolder)
+    {
+      for (org.eclipse.swt.widgets.TabItem item : ((org.eclipse.swt.widgets.TabFolder) control).getItems())
+      {
+        org.eclipse.swt.widgets.Control itemControl = item.getControl();
+        if (itemControl != null && !itemControl.isDisposed())
+          refreshWidgets(itemControl);
       }
     }
     if (control instanceof org.eclipse.swt.custom.ScrolledComposite)
