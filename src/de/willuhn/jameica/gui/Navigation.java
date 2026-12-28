@@ -643,6 +643,26 @@ public class Navigation implements Part
   }
 
   /**
+   * Wendet die Vordergrundfarben des aktuellen System-Themes
+   * auf alle Navigationsknoten erneut an (Theme-Wechsel zur Laufzeit).
+   */
+  public void refreshTheme()
+  {
+    for (TreeItem ti : this.itemLookup.values())
+    {
+      if (ti == null || ti.isDisposed())
+        continue;
+      Object data = ti.getData(KEY_NAVIGATION);
+      boolean enabled = true;
+      if (data instanceof NavigationItem)
+      {
+        try { enabled = ((NavigationItem) data).isEnabled(); } catch (Exception e) { enabled = true; }
+      }
+      ti.setForeground(enabled ? Color.FOREGROUND.getSWTColor() : Color.COMMENT.getSWTColor());
+    }
+  }
+
+  /**
    * Aktualisiert einen Teil des Navigationsbaumes.
    * @param item das zu aktualisierende Element.
    * @throws RemoteException

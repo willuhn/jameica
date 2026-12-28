@@ -136,6 +136,44 @@ public class FormTextPart implements Part {
     resize();
   }
 
+  private void applyHyperlinkSettings()
+  {
+    if (text == null || text.isDisposed())
+      return;
+    HyperlinkSettings hs = new HyperlinkSettings(GUI.getDisplay());
+    hs.setBackground(Color.BACKGROUND.getSWTColor());
+    hs.setForeground(Color.LINK.getSWTColor());
+    hs.setActiveBackground(Color.BACKGROUND.getSWTColor());
+    hs.setActiveForeground(Color.LINK_ACTIVE.getSWTColor());
+    text.setHyperlinkSettings(hs);
+  }
+
+  private void applyThemeColors()
+  {
+    if (text == null || text.isDisposed())
+      return;
+    applyHyperlinkSettings();
+    text.setColor("header",Color.COMMENT.getSWTColor());
+    text.setColor("error",Color.ERROR.getSWTColor());
+    text.setColor("success",Color.SUCCESS.getSWTColor());
+    text.setBackground(Color.BACKGROUND.getSWTColor());
+    text.setForeground(Color.FOREGROUND.getSWTColor());
+    if (container != null && !container.isDisposed())
+      container.setBackground(Color.BACKGROUND.getSWTColor());
+  }
+
+  /**
+   * Wendet die Farben des aktuellen System-Themes erneut an
+   * (zB nach einem Theme-Wechsel waehrend der Laufzeit).
+   */
+  public void refreshTheme()
+  {
+    if (text == null || text.isDisposed())
+      return;
+    applyThemeColors();
+    refresh();
+  }
+
   /**
    * Passt die Groesse des Textes an die Umgebung an.
    */
@@ -172,18 +210,12 @@ public class FormTextPart implements Part {
     // http://dev.eclipse.org/viewcvs/index.cgi/org.eclipse.ui.forms/src/org/eclipse/ui/internal/forms/widgets/?hideattic=0
     
     // Daher machen wir das gleich als erstes. Sicher ist sicher.
-    HyperlinkSettings hs = new HyperlinkSettings(GUI.getDisplay());
-    hs.setBackground(Color.BACKGROUND.getSWTColor());
-    hs.setForeground(Color.LINK.getSWTColor());
-    hs.setActiveBackground(Color.BACKGROUND.getSWTColor());
-    hs.setActiveForeground(Color.LINK_ACTIVE.getSWTColor());
-    text.setHyperlinkSettings(hs);
+    applyHyperlinkSettings();
 
     text.setFont(Font.DEFAULT.getSWTFont());
 
-    text.setColor("header",Color.COMMENT.getSWTColor());
-    text.setColor("error",Color.ERROR.getSWTColor());
-    text.setColor("success",Color.SUCCESS.getSWTColor());
+    applyThemeColors();
+
     text.setFont("header", Font.H1.getSWTFont());
 
     container.setContent(text);

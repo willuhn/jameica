@@ -771,6 +771,14 @@ public class GUI implements ApplicationController
           // schauen, ob's fuer die View eine Hilfe-Seite gibt.
           loadHelp(gui.currentView);
 
+          // Persistente Bereiche (Navigation, Hilfe) beim Ansichtswechsel
+          // auf das aktuelle System-Theme aktualisieren, falls der User
+          // das Theme waehrend der Laufzeit gewechselt hat.
+          if (gui.help != null)
+            gui.help.refreshTheme();
+          if (gui.navi != null)
+            gui.navi.refreshTheme();
+
         }
         catch (JameicaException je)
         {
