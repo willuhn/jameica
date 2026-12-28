@@ -106,8 +106,6 @@ public class ExpandPart implements Part
         ei.part.paint(composite);
 
         final ExpandItem item = new ExpandItem(bar, SWT.NONE);
-        item.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
-        item.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
         item.setText(ei.title);
         item.setHeight(ei.height > 0 ? ei.height : composite.computeSize(SWT.DEFAULT, SWT.DEFAULT).y);
         item.setControl(composite);

@@ -986,8 +986,9 @@ public class GUI implements ApplicationController
       {
         if (item != null && !item.isDisposed())
         {
-          item.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
-          item.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+          // ExpandItem selbst hat keine setBackground/setForeground:
+          // Der Header wird nativ gezeichnet. Nur das Item-Control
+          // (Composite) rekursiv aktualisieren.
           org.eclipse.swt.widgets.Control itemControl = item.getControl();
           if (itemControl != null)
             refreshWidgets(itemControl);
