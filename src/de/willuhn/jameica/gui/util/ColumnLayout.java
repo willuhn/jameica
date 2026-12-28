@@ -48,7 +48,8 @@ public class ColumnLayout
   public ColumnLayout(Composite parent, int columns, boolean fullSize)
   {
     this.comp = new Composite(parent, SWT.NONE);
-    
+    this.comp.setBackground(Color.BACKGROUND.getSWTColor());
+
     Layout parentLayout = parent.getLayout();
     int colspan = 1;
     if (parentLayout instanceof GridLayout)

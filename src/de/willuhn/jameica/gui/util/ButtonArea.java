@@ -41,6 +41,7 @@ public class ButtonArea
     layout.numColumns = numButtons;
 
     buttonArea = new Composite(parent, SWT.NONE);
+    buttonArea.setBackground(Color.BACKGROUND.getSWTColor());
     buttonArea.setLayout(layout);
     buttonArea.setLayoutData(new GridData(GridData.HORIZONTAL_ALIGN_END));
   }

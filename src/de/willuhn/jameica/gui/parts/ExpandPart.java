@@ -93,6 +93,7 @@ public class ExpandPart implements Part
       try
       {
         final Composite composite = new Composite(bar, SWT.NONE);
+        composite.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
         GridLayout layout = new GridLayout();
         layout.marginLeft = 10;
         layout.marginTop = layout.marginRight = layout.marginBottom = 0;

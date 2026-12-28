@@ -58,6 +58,7 @@ public class SimpleContainer extends Container
   {
     super(fullSize);
     this.comp = new Composite(parent, SWT.NONE);
+    this.comp.setBackground(Color.BACKGROUND.getSWTColor());
     GridLayout layout = new GridLayout(cols, false);
     this.comp.setLayout(layout);
     GridData grid = new GridData(fullSize ? GridData.FILL_BOTH : (GridData.FILL_HORIZONTAL | GridData.VERTICAL_ALIGN_BEGINNING));
