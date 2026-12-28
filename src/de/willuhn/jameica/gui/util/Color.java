@@ -28,30 +28,32 @@ public class Color {
 
   private static HashMap<String, org.eclipse.swt.graphics.Color> colorCache = new HashMap<String, org.eclipse.swt.graphics.Color>();
 
+  private static Boolean lastKnownDarkMode = null;
+
 	/**
 	 * Hintergrundfarbe von Widgets.
 	 * @deprecated Stattdessen sollte nur noch Color.BACKGROUND verwendet werden.
 	 */
-	public final static Color WIDGET_BG   = new Color(null,	                GUI.getDisplay().getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB());
+	public final static Color WIDGET_BG   = new Color(null,	                getThemeBackgroundDefault());
 
   /**
    * Vordergrundfarbe von Widgets.
    * @deprecated Stattdessen sollte nur noch Color.FOREGROUND verwendet werden.
    */
-  public final static Color WIDGET_FG   = new Color(null,           		  GUI.getDisplay().getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB());
+  public final static Color WIDGET_FG   = new Color(null,           		  getThemeForegroundDefault());
 
   /**
    * Hintergrundfarbe der Views.
    * Nicht mehr konfigurierbar, weil es eine Reihe
    * von Widgets gibt, bei denen das ohnehin nicht funktioniert
    */
-  public final static Color BACKGROUND 	= new Color(null,		              GUI.getDisplay().getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB());
+  public final static Color BACKGROUND 	= new Color(null,		              getThemeBackgroundDefault());
 
   /**
    * Vordergrundfarbe der Views.
    * Nicht konfigurierbar, damit das auch auf dunklen Themes funktioniert.
    */
-  public final static Color FOREGROUND  = new Color(null,                 GUI.getDisplay().getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB());
+  public final static Color FOREGROUND  = new Color(null,                 getThemeForegroundDefault());
 
   /**
    * Weiss.
@@ -110,38 +112,10 @@ public class Color {
    */
   public final static Color TOOLTIP_BG = new Color("color.tooltip.bg", getTooltipBgColor());
 
-  // Initiale Defaults synthetisch normalisieren: Die SWT-Systemfarbe
-  // ist auf macOS im Light Mode ein Grauton (zB 242) statt weiss.
-  // Beim Start soll hell also schon weiss/schwarz sein, nicht erst
-  // nach dem ersten Theme-Wechsel.
-  static
-  {
-    try
-    {
-      if (ThemeManager.isDarkMode())
-      {
-        WIDGET_BG.defaultValue = new RGB(45, 45, 45);
-        WIDGET_FG.defaultValue = new RGB(235, 235, 235);
-      }
-      else
-      {
-        WIDGET_BG.defaultValue = new RGB(255, 255, 255);
-        WIDGET_FG.defaultValue = new RGB(0, 0, 0);
-      }
-      BACKGROUND.defaultValue = WIDGET_BG.defaultValue;
-      FOREGROUND.defaultValue = WIDGET_FG.defaultValue;
-    }
-    catch (Exception e)
-    {
-      // Display noch nicht verfuegbar: Systemfarben behalten.
-    }
-  }
-
   private String name;
 	private RGB value;
 	private RGB defaultValue;
 	private static Settings settings = new Settings(Color.class);
-  private static Boolean lastKnownDarkMode = null;
 
   /**
    * Erkennt einen Theme-Wechsel waehrend der Laufzeit und invalidiert
@@ -158,28 +132,32 @@ public class Color {
     if (first)
       return;
     de.willuhn.logging.Logger.info("Color theme flip to " + (dark ? "dark" : "light") + " mode");
-    // Defaults aus den aktuellen Systemfarben neu ableiten
     Display display = GUI.getDisplay();
     if (display == null || display.isDisposed())
       return;
+
+    Color[] all = {WIDGET_BG, WIDGET_FG, BACKGROUND, FOREGROUND, WHITE, BLACK,
+        BORDER, COMMENT, ERROR, SUCCESS, LINK, LINK_ACTIVE, MANDATORY_BG, TOOLTIP_BG};
+    // Zuerst alle alten Werte verwerfen. Die abgeleiteten Defaults
+    // duerfen erst danach neu berechnet werden, damit sie nicht aus
+    // den alten Theme-Farben entstehen.
+    for (Color c : all)
+      c.value = null;
+    colorCache.clear();
+
     // Nach einem Theme-Wechsel sind die SWT-Systemfarben auf macOS
     // nicht verlaesslich (stale oder Grauton statt Weiss) - daher
     // immer synthetische Defaults fuer das erkannte Theme verwenden,
     // damit hell immer weiss/schwarz und dunkel immer 45/235 ist.
-    if (dark)
-    {
-      WIDGET_BG.defaultValue = new RGB(45, 45, 45);
-      WIDGET_FG.defaultValue = new RGB(235, 235, 235);
-    }
-    else
-    {
-      WIDGET_BG.defaultValue = new RGB(255, 255, 255);
-      WIDGET_FG.defaultValue = new RGB(0, 0, 0);
-    }
+    WIDGET_BG.defaultValue = getThemeBackgroundDefault();
+    WIDGET_FG.defaultValue = getThemeForegroundDefault();
     BACKGROUND.defaultValue = WIDGET_BG.defaultValue;
     FOREGROUND.defaultValue = WIDGET_FG.defaultValue;
     WHITE.defaultValue = display.getSystemColor(SWT.COLOR_WHITE).getRGB();
     BLACK.defaultValue = display.getSystemColor(SWT.COLOR_BLACK).getRGB();
+
+    // Jetzt die abgeleiteten Defaults aus den bereits invalidierten
+    // Basisfarben neu berechnen.
     BORDER.defaultValue = getBorderColor();
     COMMENT.defaultValue = getCommentColor();
     ERROR.defaultValue = getErrorColor();
@@ -188,13 +166,8 @@ public class Color {
     LINK_ACTIVE.defaultValue = getLinkActiveColor();
     MANDATORY_BG.defaultValue = getMandatoryBgColor();
     TOOLTIP_BG.defaultValue = getTooltipBgColor();
-    Color[] all = {WIDGET_BG, WIDGET_FG, BACKGROUND, FOREGROUND, WHITE, BLACK,
-        BORDER, COMMENT, ERROR, SUCCESS, LINK, LINK_ACTIVE, MANDATORY_BG, TOOLTIP_BG};
-    for (Color c : all)
-      c.value = null;
-    colorCache.clear();
   }
-  
+
   /**
    * Errechnet einen Farbton, der sich genau zwischen beiden Farben befindet,
    * Wird verwendet, um eine passende Text-Farbe fuer Kommentare zu errechnen, die genau zwischen
@@ -221,6 +194,24 @@ public class Color {
     return (i1 + i2) / 2;
   }
   
+  /**
+   * Liefert den synthetischen Hintergrund-Default fuer das aktuelle Theme.
+   * @return die Hintergrundfarbe.
+   */
+  private static RGB getThemeBackgroundDefault()
+  {
+    return ThemeManager.isDarkMode() ? new RGB(45, 45, 45) : new RGB(255, 255, 255);
+  }
+
+  /**
+   * Liefert den synthetischen Vordergrund-Default fuer das aktuelle Theme.
+   * @return die Vordergrundfarbe.
+   */
+  private static RGB getThemeForegroundDefault()
+  {
+    return ThemeManager.isDarkMode() ? new RGB(235, 235, 235) : new RGB(0, 0, 0);
+  }
+
   /**
    * Liefert die Border-Farbe abhaengig vom Theme.
    * Wird aus der Hintergrundfarbe abgeleitet.
