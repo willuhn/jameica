@@ -211,12 +211,13 @@ public class PanelButton implements Part
    */
   private void drawBackground(GC gc, String imageName)
   {
+    // Das Bild ist transparent: dahinter die aktuelle Theme-Palette fuellen
+    // (statt COLOR_LIST_BACKGROUND, das auf Cocoa nicht mitwechselt)
+    gc.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+    gc.fillRectangle(0,0,this.width,this.height);
     Image image = SWTUtil.getImage(imageName);
     Rectangle size = image.getBounds();
 
-    // Einmal mit weiss dahinter malen, weil das Bild Transparenz besitzt
-    gc.setBackground(GUI.getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
-    gc.fillRectangle(0,0,this.width,this.height);
     gc.drawImage(image,0,0,size.width,size.height,0,0,this.width,this.height);
   }
   
@@ -254,7 +255,7 @@ public class PanelButton implements Part
     
     gc.setAlpha(ALPHA_DEFAULT);
     gc.setTextAntialias(SWT.ON);
-    gc.setForeground(GUI.getDisplay().getSystemColor(SWT.COLOR_LIST_FOREGROUND));
+    gc.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
     gc.setFont(Font.DEFAULT.getSWTFont());
     
     final int x = this.width - size.x - 1;
