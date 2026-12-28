@@ -135,17 +135,16 @@ public class Color {
     Display display = GUI.getDisplay();
     if (display == null || display.isDisposed())
       return;
-    WIDGET_BG.defaultValue = display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
-    WIDGET_FG.defaultValue = display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB();
-    // SWT meldet auf macOS die Systemfarben nach einem Wechsel nicht immer
-    // aktualisiert - dann synthetische Defaults fuer das erkannte Theme nutzen.
-    int bgBrightness = (WIDGET_BG.defaultValue.red + WIDGET_BG.defaultValue.green + WIDGET_BG.defaultValue.blue) / 3;
-    if (dark && bgBrightness >= 128)
+    // Nach einem Theme-Wechsel sind die SWT-Systemfarben auf macOS
+    // nicht verlaesslich (stale oder Grauton statt Weiss) - daher
+    // immer synthetische Defaults fuer das erkannte Theme verwenden,
+    // damit hell immer weiss/schwarz und dunkel immer 45/235 ist.
+    if (dark)
     {
       WIDGET_BG.defaultValue = new RGB(45, 45, 45);
       WIDGET_FG.defaultValue = new RGB(235, 235, 235);
     }
-    else if (!dark && bgBrightness < 128)
+    else
     {
       WIDGET_BG.defaultValue = new RGB(255, 255, 255);
       WIDGET_FG.defaultValue = new RGB(0, 0, 0);
