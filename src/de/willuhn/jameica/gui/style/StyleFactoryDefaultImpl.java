@@ -32,8 +32,14 @@ public class StyleFactoryDefaultImpl implements StyleFactory
   {
     Button button = new Button(parent,SWT.PUSH);
     button.setFont(Font.DEFAULT.getSWTFont());
-    button.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
-    button.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    // Nur im Dark Mode explizit einfärben: Auf nativen macOS-Buttons
+    // erzeugt ein expliziter Hintergrund im Light Mode eine schwarze
+    // Umrandung. Im Light Mode greift die native Darstellung.
+    if (de.willuhn.jameica.gui.util.ThemeManager.isDarkMode())
+    {
+      button.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+      button.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    }
     return button;
   }
   
@@ -44,8 +50,11 @@ public class StyleFactoryDefaultImpl implements StyleFactory
   {
     Button check = new Button(parent,SWT.CHECK);
     check.setFont(Font.DEFAULT.getSWTFont());
-    check.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
-    check.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    if (de.willuhn.jameica.gui.util.ThemeManager.isDarkMode())
+    {
+      check.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+      check.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    }
     return check;
   }
 

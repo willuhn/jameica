@@ -997,8 +997,24 @@ public class GUI implements ApplicationController
         // Buttons immer zurücksetzen: native macOS-Buttons melden oft
         // eine Helligkeit, die nicht zum Theme passt (oder gar keine),
         // behalten sonst aber das alte Aussehen.
-        if (control instanceof org.eclipse.swt.widgets.Button
-            || (dark && brightness >= 128) || (!dark && brightness < 128))
+        if (control instanceof org.eclipse.swt.widgets.Button)
+        {
+          // Buttons: nur im Dark Mode explizit einfärben. Im Light Mode
+          // auf die Systemfarbe zurücksetzen, damit die native
+          // Darstellung greift (expliziter Hintergrund erzeugt auf
+          // macOS eine schwarze Umrandung).
+          if (dark)
+          {
+            control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+            control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+          }
+          else
+          {
+            control.setBackground(org.eclipse.swt.widgets.Display.getDefault().getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_BACKGROUND));
+            control.setForeground(org.eclipse.swt.widgets.Display.getDefault().getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_FOREGROUND));
+          }
+        }
+        else if ((dark && brightness >= 128) || (!dark && brightness < 128))
         {
           control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
           control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
