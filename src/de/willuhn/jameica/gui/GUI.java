@@ -971,14 +971,31 @@ public class GUI implements ApplicationController
   {
     if (control == null || control.isDisposed())
       return;
+    org.eclipse.swt.widgets.Display display = control.getDisplay();
+    // Native Controls (Table, Tree, Text, ...) mit unveraendertem
+    // SWT-Systemhintergrund zeigen auf macOS nach einem Theme-Wechsel
+    // die stale Farbe. Nur diese explizit auf das aktuelle Theme setzen.
+    if (display != null && control.getBackground() == display.getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_BACKGROUND))
+    {
+      control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+      control.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+    }
+    if (control instanceof org.eclipse.swt.widgets.ExpandBar)
+    {
+      for (org.eclipse.swt.widgets.ExpandItem item : ((org.eclipse.swt.widgets.ExpandBar) control).getItems())
+      {
+        if (item != null && !item.isDisposed())
+        {
+          item.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
+          item.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
+          org.eclipse.swt.widgets.Control itemControl = item.getControl();
+          if (itemControl != null)
+            refreshWidgets(itemControl);
+        }
+      }
+    }
     if (control instanceof org.eclipse.swt.widgets.Composite)
     {
-      // Composites mit unveraendertem SWT-Systemhintergrund zeigen auf
-      // macOS nach einem Theme-Wechsel die stale Farbe. Nur diese
-      // explizit auf das aktuelle Theme setzen, eigene Farben bleiben.
-      org.eclipse.swt.widgets.Display display = control.getDisplay();
-      if (display != null && control.getBackground() == display.getSystemColor(org.eclipse.swt.SWT.COLOR_WIDGET_BACKGROUND))
-        control.setBackground(de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor());
       for (org.eclipse.swt.widgets.Control child : ((org.eclipse.swt.widgets.Composite) control).getChildren())
         refreshWidgets(child);
     }
