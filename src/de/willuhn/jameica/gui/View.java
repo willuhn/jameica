@@ -206,6 +206,15 @@ public class View implements Part
 		l.marginHeight = 6;
 		l.marginWidth = 6;
 		content.setLayout(l);
+		// Hintergrund explizit setzen: SWT meldet auf macOS die
+		// Systemfarbe nach einem Theme-Wechsel nicht immer aktualisiert.
+		// Color.BACKGROUND liefert dagegen das synthetische Hell/Dunkel.
+		org.eclipse.swt.graphics.Color bg = de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor();
+		content.setBackground(bg);
+		if (view != null && !view.isDisposed())
+		  view.setBackground(bg);
+		if (scroll != null && !scroll.isDisposed())
+		  scroll.setBackground(bg);
 
 		if (this.titlePart != null)
 		{
