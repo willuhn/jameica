@@ -250,6 +250,8 @@ public abstract class Container
 
 		final Label label = GUI.getStyleFactory().createLabel(comp,SWT.NONE);
 		label.setFont(Font.H2.getSWTFont());
+		label.setForeground(Color.FOREGROUND.getSWTColor());
+		label.setBackground(Color.BACKGROUND.getSWTColor());
 		label.setText(text);
 		label.setLayoutData(new GridData(GridData.HORIZONTAL_ALIGN_BEGINNING));
 		

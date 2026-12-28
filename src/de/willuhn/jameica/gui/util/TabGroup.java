@@ -76,6 +76,8 @@ public class TabGroup extends Container
 
     this.composite = new Composite(parent,SWT.NONE);
     this.composite.setFont(Font.H2.getSWTFont());
+    this.composite.setForeground(Color.FOREGROUND.getSWTColor());
+    this.composite.setBackground(Color.BACKGROUND.getSWTColor());
     GridLayout layout = new GridLayout(cols, false);
     this.composite.setLayout(layout);
 
