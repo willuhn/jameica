@@ -982,7 +982,11 @@ public class GUI implements ApplicationController
         || control instanceof org.eclipse.swt.widgets.Text
         || control instanceof org.eclipse.swt.widgets.Combo
         || control instanceof org.eclipse.swt.widgets.List
-        || control instanceof org.eclipse.swt.widgets.Button;
+        || control instanceof org.eclipse.swt.widgets.Button
+        || control instanceof org.eclipse.swt.widgets.Label
+        || control instanceof org.eclipse.swt.custom.CLabel
+        || control instanceof org.eclipse.swt.custom.ScrolledComposite
+        || control instanceof org.eclipse.swt.widgets.Canvas;
     if (themeable && !control.isDisposed())
     {
       try
@@ -1015,6 +1019,12 @@ public class GUI implements ApplicationController
             refreshWidgets(itemControl);
         }
       }
+    }
+    if (control instanceof org.eclipse.swt.custom.ScrolledComposite)
+    {
+      org.eclipse.swt.widgets.Control content = ((org.eclipse.swt.custom.ScrolledComposite) control).getContent();
+      if (content != null && !content.isDisposed())
+        refreshWidgets(content);
     }
     if (control instanceof org.eclipse.swt.widgets.Composite)
     {

@@ -74,7 +74,6 @@ public class DayRendererImpl implements DayRenderer
     this.comp = new Composite(parent,SWT.NONE);
     this.comp.setLayoutData(gd);
     this.comp.setBackground(this.getBackground());
-    this.comp.setBackgroundMode(SWT.INHERIT_FORCE);
     this.comp.setLayout(SWTUtil.createGrid(1,false));
     this.comp.addDisposeListener(new DisposeListener() {
       public void widgetDisposed(DisposeEvent e)
@@ -126,6 +125,7 @@ public class DayRendererImpl implements DayRenderer
       Calendar cal = Calendar.getInstance();
       cal.setTime(date);
       this.day.setText(Integer.toString(cal.get(Calendar.DAY_OF_MONTH)) + " ");
+      this.day.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
       //
       ////////////////////////////////////////////////////////////////////////////
       
@@ -189,6 +189,7 @@ public class DayRendererImpl implements DayRenderer
     this.comp.setBackground(bg);
     this.content.setBackground(bg);
     this.day.setBackground(bg);
+    this.day.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
   }
 
   /**
@@ -248,6 +249,8 @@ public class DayRendererImpl implements DayRenderer
     RGB fg = a.getColor();
     if (fg != null)
       label.setForeground(getColor(adjustForTheme(fg)));
+    else
+      label.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
 
     // Name und Beschreibung
     String name = a.getName();
@@ -274,6 +277,8 @@ public class DayRendererImpl implements DayRenderer
     RGB fg = a.getColor();
     if (fg != null)
       label.setForeground(getColor(adjustForTheme(fg)));
+    else
+      label.setForeground(de.willuhn.jameica.gui.util.Color.FOREGROUND.getSWTColor());
 
     // Name und Beschreibung
     String name = a.getName();
@@ -290,21 +295,11 @@ public class DayRendererImpl implements DayRenderer
    */
   protected Color getBackground()
   {
-    final Display display = GUI.getDisplay();
-    
-    // Wir nehmen die erste, die existiert
-    for (int i:BACKGROUNDS)
-    {
-      // Display#getSystemColor kann NULL liefern, wenn auf dem OS fuer diesen Code keine Farbe definiert ist
-      final Color c = display.getSystemColor(i);
-      if (c != null)
-        return c;
-    }
-    
-    // Wir verwenden unsere eigene Hintergrund-Farbe
-    return de.willuhn.jameica.gui.util.Color.WHITE.getSWTColor();
+    // Theme-bewusste Hintergrundfarbe (SWT-Systemfarben sind auf
+    // macOS nach einem Theme-Wechsel zur Laufzeit stale).
+    return de.willuhn.jameica.gui.util.Color.BACKGROUND.getSWTColor();
   }
-  
+
   /**
    * Liefert die Hintergrundfarbe der hervorgehobenen Tage - passend zur restlichen Hintergrundfarbe.
    * @return die Hintergrundfarbe der hervorgehobenen Tage.
