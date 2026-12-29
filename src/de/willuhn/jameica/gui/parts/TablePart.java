@@ -15,6 +15,7 @@ import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
@@ -87,6 +88,7 @@ public class TablePart extends AbstractTablePart
   private Image up                      = null;
   private Image down                    = null;
   private TableEditor editor            = null;
+  private Runnable editorDone           = null;
   //////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////
@@ -796,6 +798,9 @@ public class TablePart extends AbstractTablePart
           final Runnable done = new Runnable() {
             public void run()
             {
+              if (TablePart.this.editorDone == this)
+                TablePart.this.editorDone = null;
+
               if (editorControl != null && !editorControl.isDisposed())
                 editorControl.dispose();
               
@@ -807,6 +812,7 @@ public class TablePart extends AbstractTablePart
               select(item.getData());
             }
           };
+          editorDone = done;
           //
           //////////////////////////////////////////////////////////////////////
 
@@ -1356,15 +1362,51 @@ public class TablePart extends AbstractTablePart
 
   /**
    * Sortiert die Datensaetze in der Tabelle anhand der aktuellen Spalten neu.
+   * Die SWT-Zeilen werden wiederverwendet; Auswahl, Checkboxen und Scrollposition bleiben erhalten.
    */
   public void sort()
   {
     if (table == null || table.isDisposed())
       return;
     
-    List<Item> l = sortTable.get(0);
-    if (l == null)
+    if (sortColumns.isEmpty() || table.getItemCount() == 0)
       return; // nix zu sortieren.
+
+    // Den aktiven Editor schliessen, bevor die TableItems neue Daten erhalten.
+    if (editorDone != null)
+      editorDone.run();
+    else if (editor != null)
+    {
+      Control editorControl = editor.getEditor();
+      if (editorControl != null && !editorControl.isDisposed())
+        editorControl.dispose();
+    }
+
+    final TableItem[] items = table.getItems();
+    final Object[] data = new Object[items.length];
+    final boolean[] checked = new boolean[items.length];
+    final boolean[] grayed = new boolean[items.length];
+    final boolean[] selected = new boolean[items.length];
+    final List<Integer> order = new ArrayList<Integer>(items.length);
+    for (int i=0;i<items.length;++i)
+    {
+      data[i] = items[i].getData();
+      checked[i] = items[i].getChecked();
+      grayed[i] = items[i].getGrayed();
+      order.add(i);
+    }
+    for (int index:table.getSelectionIndices())
+      selected[index] = true;
+
+    // Die Spaltenwerte einmal indizieren statt bei jedem Vergleich die Listen zu durchsuchen.
+    final List<Map<Object,Item>> sortValues = new ArrayList<Map<Object,Item>>();
+    for (Integer columnIndex:sortColumns)
+    {
+      Map<Object,Item> values = new IdentityHashMap<Object,Item>();
+      for (Item item:sortTable.get(columnIndex))
+        values.put(item.data,item);
+      sortValues.add(values);
+    }
 
     String numbers = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079";
 
@@ -1378,19 +1420,18 @@ public class TablePart extends AbstractTablePart
     
     try
     {
-      Collections.sort(l, new java.util.Comparator<Item>() {
-        public int compare(Item a, Item b)
+      Collections.sort(order, new java.util.Comparator<Integer>() {
+        public int compare(Integer a, Integer b)
         {
-          for (Integer columnIndex : sortColumns)
+          for (int i=0;i<sortColumns.size();++i)
           {
-            List<Item> columnItems = sortTable.get(columnIndex);
-
-            Item ia = columnItems.get(columnItems.indexOf(a));
-            Item ib = columnItems.get(columnItems.indexOf(b));
+            Map<Object,Item> values = sortValues.get(i);
+            Item ia = values.get(data[a]);
+            Item ib = values.get(data[b]);
 
             int result = ia.compareTo(ib);
 
-            if (!sortDirections.get(columnIndex))
+            if (!sortDirections.get(sortColumns.get(i)))
               result = -result;
 
             if (result != 0)
@@ -1419,47 +1460,40 @@ public class TablePart extends AbstractTablePart
       col.setText(numbers.charAt((i+1)%10) + " " + columns.get(colIndex).getName());
     }
 
-    // Selektion merken
-    Object selection = this.getSelection();
-    
-    // Machen die Tabelle leer
-    table.removeAll();
+    boolean changed = false;
+    for (int i=0;i<order.size();++i)
+      changed |= order.get(i) != i;
+    if (!changed)
+      return;
 
-    // Und schreiben sie sortiert neu
+    int topIndex = table.getTopIndex();
+    table.setRedraw(false);
     try
     {
-      List<?> checkedItems = null;
-      
-      // nur ermitteln, wenn wir sie wirklich brauchen
-      if (checkable)
-        checkedItems = getItems();
-
-      Item sort = null;
-      for (int i=0;i<l.size();++i)
+      // Vorhandene Zeilen wiederverwenden; clearAll setzt auch alte Formatierungen zurueck.
+      table.clearAll();
+      table.deselectAll();
+      for (int i=0;i<order.size();++i)
       {
-        sort = l.get(i);
-        final TableItem item = new TableItem(table,SWT.NONE,i);
-        item.setData(sort.data);
-        item.setText(textTable.get(sort.data));
+        int source = order.get(i);
+        TableItem item = items[i];
+        item.setData(data[source]);
+        item.setText(textTable.get(data[source]));
+        if (checkable)
+        {
+          item.setChecked(checked[source]);
+          item.setGrayed(grayed[source]);
+        }
         if (tableFormatter != null)
           tableFormatter.format(item);
+        if (selected[source])
+          table.select(i);
       }
-      
-      // Aktivierte Checkboxen wiederherstellen
-      if (checkedItems != null)
-        setChecked(checkedItems.toArray(), true);
-      
-    } catch (RemoteException e)
-    {
-      Logger.error("Fehler beim Sortieren");
+      table.setTopIndex(topIndex);
     }
-
-    if (selection != null)
+    finally
     {
-      if (selection instanceof Object[])
-        this.select((Object[])selection);
-      else
-        this.select(selection);
+      table.setRedraw(true);
     }
   }
   
