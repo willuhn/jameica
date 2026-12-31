@@ -456,6 +456,10 @@ public class TreePart extends AbstractTablePart
       }
     }
 
+    // Unter macOS verdeckt der Tabellen-Kopf sonst initial die erste Zeile (Eclipse-Bug 575259).
+    if (this.tree.getHeaderVisible() && this.tree.getItemCount() > 0)
+      this.tree.setTopItem(this.tree.getItem(0));
+
     restoreState();
     
     this.featureEvent(Feature.Event.PAINT,null);

@@ -663,6 +663,10 @@ public class TablePart extends AbstractTablePart
     }
     /////////////////////////////////////////////////////////////////
 
+    // Unter macOS verdeckt der Tabellen-Kopf sonst initial die erste Zeile (Eclipse-Bug 575259).
+    // Muss vor dem Sortieren und dem Wiederherstellen der Scroll-Position passieren.
+    table.setTopIndex(0);
+
     // BUGZILLA 574
     table.addTraverseListener(new TraverseListener() {
       public void keyTraversed(TraverseEvent e)
