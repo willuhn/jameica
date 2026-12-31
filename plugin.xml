@@ -25,6 +25,7 @@
       <item name="-" />
       <item id="jameica.menu.masterpassword" name="&amp;Master-Passwort ändern"	                              icon="stock_keyring.png"       action="de.willuhn.jameica.gui.internal.action.ChangePassword" />
       <item name="-" />
+      <item id="jameica.menu.restart"        name="Jameica neu starten"                                       icon="view-refresh.png"        action="de.willuhn.jameica.gui.internal.action.Restart" />
       <item id="jameica.menu.quit"           name="Beenden"                         shortcut="CTRL+Q"         icon="window-close.png"        action="de.willuhn.jameica.gui.internal.action.FileClose" />
     </item>
     <item name="Hilfe">
