@@ -49,7 +49,9 @@ import de.willuhn.jameica.gui.parts.table.Feature;
 import de.willuhn.jameica.gui.parts.table.Feature.Context;
 import de.willuhn.jameica.gui.util.Font;
 import de.willuhn.jameica.gui.util.SWTUtil;
+import de.willuhn.jameica.system.Application;
 import de.willuhn.jameica.system.Customizing;
+import de.willuhn.jameica.system.Platform;
 import de.willuhn.logging.Logger;
 import de.willuhn.security.Checksum;
 import de.willuhn.util.Session;
@@ -457,7 +459,7 @@ public class TreePart extends AbstractTablePart
     }
 
     // Unter macOS verdeckt der Tabellen-Kopf sonst initial die erste Zeile (Eclipse-Bug 575259).
-    if (this.tree.getHeaderVisible() && this.tree.getItemCount() > 0)
+    if (Application.getPlatform().getOS() == Platform.OS_MAC && this.tree.getHeaderVisible() && this.tree.getItemCount() > 0)
       this.tree.setTopItem(this.tree.getItem(0));
 
     restoreState();
