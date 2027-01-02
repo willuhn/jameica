@@ -59,6 +59,7 @@ import de.willuhn.jameica.gui.util.Color;
 import de.willuhn.jameica.gui.util.SWTUtil;
 import de.willuhn.jameica.messaging.StatusBarMessage;
 import de.willuhn.jameica.system.Application;
+import de.willuhn.jameica.system.Platform;
 import de.willuhn.logging.Logger;
 import de.willuhn.security.Checksum;
 import de.willuhn.util.ApplicationException;
@@ -662,6 +663,11 @@ public class TablePart extends AbstractTablePart
       addItem(temp.get(i),i);
     }
     /////////////////////////////////////////////////////////////////
+
+    // Unter macOS verdeckt der Tabellen-Kopf sonst initial die erste Zeile (Eclipse-Bug 575259).
+    // Muss vor dem Sortieren und dem Wiederherstellen der Scroll-Position passieren.
+    if (Application.getPlatform().getOS() == Platform.OS_MAC)
+      table.setTopIndex(0);
 
     // BUGZILLA 574
     table.addTraverseListener(new TraverseListener() {
