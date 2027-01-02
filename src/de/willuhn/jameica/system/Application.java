@@ -51,6 +51,7 @@ public final class Application {
   private static Application app   = null;
   private boolean             inShutdown  = false;
   private boolean             hookRunning = false;
+  private boolean             restart     = false;
 
   private StartupParams       params;
 
@@ -194,6 +195,16 @@ public final class Application {
   }
 
   /**
+   * Faehrt die gesamte Anwendung herunter und startet sie anschliessend neu.
+   */
+  public static void restart()
+  {
+    Logger.info("restart requested");
+    app.restart = true;
+    getController().shutDown();
+  }
+
+  /**
    * Faehrt die gesamte Anwendung herunter.
    * Die Funktion ist synchronized, damit nicht mehrere gleichzeitig die Anwendung runterfahren ;).
    */
@@ -216,6 +227,20 @@ public final class Application {
       getCallback().getStartupMonitor().setStatus(0);
 
       Logger.info("shutdown complete");
+
+      // Erst hier, weil jetzt Lock-Datei und Datenbanken freigegeben sind
+      if (app.restart)
+      {
+        try
+        {
+          Relauncher.launch();
+        }
+        catch (Exception e)
+        {
+          Logger.error("unable to launch new instance",e);
+        }
+      }
+
       Logger.info("--------------------------------------------------\n");
       Logger.close();
     }

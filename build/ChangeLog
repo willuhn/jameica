@@ -1,5 +1,7 @@
 HEAD 2.15 (nightly)
 
+  * NEW: 0205 Neuer Menüpunkt "Datei->Jameica neu starten", um z.Bsp. Plugin-Updates ohne manuelles Beenden und Starten zu aktivieren
+
 2026-12-16 Version 2.14.0
 
   * NEW: 0204 Unterstützung für die Sortierung nach mehreren Spalten (https://github.com/willuhn/jameica/pull/66)
